@@ -26,7 +26,7 @@ pwsh scripts/publish-zip.ps1
 - `.renc` AES-256-GCM encrypt/decrypt
 - EasyCrypt 2.x `.ezc` decrypt (CryptoAPI AES-256 / SHA-512; write stays `.renc`)
 - Image preview, SHA-256 peek, exe warn, zip-slip guard
-- ALZ/EGG: clear unsupported message (stock 7-Zip)
+- ALZ/EGG: list/extract via ESTsoft UnEGG (`native/unegg/`, non-commercial; see license)
 - Hotkeys: Ctrl+O/E/N/T, Del, F5
 - Packaging skeletons: `packaging/scoop`, `packaging/winget` (fill hash after release)
 
@@ -35,6 +35,7 @@ pwsh scripts/publish-zip.ps1
 - [Design](docs/superpowers/specs/2026-05-13-rucha-zip-design.md)
 - [`.renc` format](docs/crypto/renc-format.md)
 - [`.ezc` notes](docs/crypto/ezc-spike-notes.md)
+- [UnEGG / ALZ·EGG](docs/crypto/unegg-license-note.md)
 
 ## License
 

@@ -25,4 +25,10 @@
     <ProjectReference Include="..\..\src\Rucha.Core\Rucha.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\native\unegg\UnEGG64.dll" Link="UnEGG64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\unegg\UnEGG64.dll')" />
+    <None Include="..\..\native\7z\7z.exe" Link="7z.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\7z\7z.exe')" />
+    <None Include="..\..\native\7z\7z.dll" Link="7z.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\7z\7z.dll')" />
+  </ItemGroup>
+
 </Project>

@@ -6,6 +6,7 @@ obj/
 *.dll
 *.exe
 !native/7z/**
+!native/unegg/**
 artifacts/
 tools/easycrypt/install/
 tools/easycrypt/extracted/
@@ -14,6 +15,8 @@ tools/easycrypt/samples/*.ezc
 tools/easycrypt/*.msi
 tools/easycrypt/setup.exe
 tools/EasyCrypt_*.zip
+tools/unegg/UnEGG.zip
+tools/unegg/extracted/
 
 .DS_Store
 Thumbs.db

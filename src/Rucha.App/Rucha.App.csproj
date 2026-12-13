@@ -23,6 +23,9 @@
     <None Include="..\..\native\7z\7z.sfx" Link="7z.sfx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\native\7z\7zCon.sfx" Link="7zCon.sfx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\native\7z\License.txt" Link="7z-License.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\native\unegg\UnEGG64.dll" Link="UnEGG64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\unegg\UnEGG64.dll')" />
+    <None Include="..\..\native\unegg\UnEGG32.dll" Link="UnEGG32.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\unegg\UnEGG32.dll')" />
+    <None Include="..\..\native\unegg\license.txt" Link="unegg-license.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\unegg\license.txt')" />
   </ItemGroup>
 
 </Project>

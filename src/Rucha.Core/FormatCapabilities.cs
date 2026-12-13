@@ -2,15 +2,6 @@ namespace Rucha.Core;
 
 public static class FormatCapabilities
 {
-    private static readonly HashSet<string> LegacyKoreanUnsupported =
-        new(StringComparer.OrdinalIgnoreCase) { "alz", "egg" };
-
-    public static bool IsUnsupportedLegacy(string path)
-    {
-        var ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
-        return LegacyKoreanUnsupported.Contains(ext);
-    }
-
     public static string Describe(string path)
     {
         var ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
@@ -25,7 +16,7 @@ public static class FormatCapabilities
             "iso" or "wim" or "udf" or "img" or "isz" =>
                 "디스크 이미지 — 읽기 위주",
             "alz" or "egg" =>
-                "ALZ/EGG — 기본 7-Zip에 없음. 외부 플러그인 없으면 미지원. ZIP/7Z로 재압축 권장.",
+                "ALZ/EGG — UnEGG 모듈로 읽기/풀기 (쓰기 미지원, 비상업 배포)",
             "renc" => "Rucha 암호화 컨테이너 — 암/복호화 지원",
             "ezc" => "EasyCrypt 2.x — AES-256/SHA-512 기반 복호화 시도",
             _ => "포맷에 따라 7-Zip 읽기 시도 (쓰기 제한 가능)",

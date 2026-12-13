@@ -7,7 +7,7 @@ public sealed class BatchExtractForm : Form
 {
     private readonly ListBox _archives = new() { Dock = DockStyle.Fill };
     private readonly TextBox _dest = new();
-    private readonly IArchiveEngine _engine = new SevenZipCliEngine();
+    private readonly IArchiveEngine _engine = new CompositeArchiveEngine();
 
     public BatchExtractForm()
     {
@@ -20,7 +20,7 @@ public sealed class BatchExtractForm : Form
         var add = new Button { Text = "추가", Left = 12, Top = 12, Width = 80 };
         add.Click += (_, _) =>
         {
-            using var ofd = new OpenFileDialog { Multiselect = true, Filter = "Archives|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.iso|All|*.*" };
+            using var ofd = new OpenFileDialog { Multiselect = true, Filter = "Archives|*.zip;*.7z;*.rar;*.alz;*.egg;*.tar;*.gz;*.tgz;*.xz;*.iso|All|*.*" };
             if (ofd.ShowDialog(this) == DialogResult.OK)
                 foreach (var f in ofd.FileNames)
                     if (!_archives.Items.Contains(f))

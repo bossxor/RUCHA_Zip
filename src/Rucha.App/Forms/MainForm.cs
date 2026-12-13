@@ -10,7 +10,7 @@ namespace Rucha.App;
 
 public sealed class MainForm : Form
 {
-    private readonly IArchiveEngine _engine = new SevenZipCliEngine();
+    private readonly IArchiveEngine _engine = new CompositeArchiveEngine();
     private readonly AppSettings _settings;
     private readonly ListView _list;
     private readonly StatusStrip _status;
@@ -170,7 +170,7 @@ public sealed class MainForm : Form
     {
         using var ofd = new OpenFileDialog
         {
-            Filter = "Archives|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.xz;*.iso;*.jar;*.apk;*.001|All|*.*",
+            Filter = "Archives|*.zip;*.7z;*.rar;*.alz;*.egg;*.tar;*.gz;*.tgz;*.xz;*.iso;*.jar;*.apk;*.001|All|*.*",
         };
         if (ofd.ShowDialog(this) != DialogResult.OK)
             return;
@@ -179,18 +179,6 @@ public sealed class MainForm : Form
 
     private async Task OpenArchiveAsync(string path)
     {
-        if (FormatCapabilities.IsUnsupportedLegacy(path))
-        {
-            MessageBox.Show(this,
-                FormatCapabilities.Describe(path) +
-                "\n\nALZ/EGG는 기본 번들 7-Zip에 없습니다. ZIP/7Z로 다시 압축하세요.",
-                "Rucha Zip",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-            _statusText.Text = "미지원 포맷";
-            return;
-        }
-
         try
         {
             _statusText.Text = "여는 중…";
@@ -229,12 +217,6 @@ public sealed class MainForm : Form
 
     private async Task QuickExtractAsync(string archivePath, bool smart)
     {
-        if (FormatCapabilities.IsUnsupportedLegacy(archivePath))
-        {
-            MessageBox.Show(this, FormatCapabilities.Describe(archivePath), "Rucha Zip");
-            return;
-        }
-
         var parent = Path.GetDirectoryName(archivePath) ?? Environment.CurrentDirectory;
         var dest = parent;
         if (smart)

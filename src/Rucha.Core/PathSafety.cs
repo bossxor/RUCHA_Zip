@@ -33,12 +33,15 @@ public static class PathSafety
         return true;
     }
 
+    public static void EnsureSafe(string entryPath)
+    {
+        if (!IsSafeArchivePath(entryPath))
+            throw new InvalidOperationException($"Unsafe archive path blocked: {entryPath}");
+    }
+
     public static void EnsureAllSafe(IEnumerable<string> entryPaths)
     {
         foreach (var path in entryPaths)
-        {
-            if (!IsSafeArchivePath(path))
-                throw new InvalidOperationException($"Unsafe archive path blocked: {path}");
-        }
+            EnsureSafe(path);
     }
 }
