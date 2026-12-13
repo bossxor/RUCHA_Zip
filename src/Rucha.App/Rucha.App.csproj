@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RootNamespace>Rucha.App</RootNamespace>
+    <AssemblyName>Rucha</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rucha.Core\Rucha.Core.csproj" />
+    <ProjectReference Include="..\Rucha.Engine\Rucha.Engine.csproj" />
+    <ProjectReference Include="..\Rucha.Crypto\Rucha.Crypto.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\native\7z\7z.exe" Link="7z.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\native\7z\7z.dll" Link="7z.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\native\7z\License.txt" Link="7z-License.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
