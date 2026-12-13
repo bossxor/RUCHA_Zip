@@ -252,7 +252,7 @@ Visual tone: dense utility UI, minimal chrome. Brand **Rucha** as the primary wi
 
 Stop after each phase for a manual smoke. Do not implement everything in one pass.
 
-**Current repo state:** Phase 0 design + **Phase 1 engine smoke landed** (`Rucha.Core`, `Rucha.Engine` via `7z.exe`, tests green). GUI not started.
+**Current repo state:** Phases 0–4 + `.renc` crypto + thin HKCU shell verbs landed. `.ezc` spike blocked on samples. Full COM shell DLL / remaining extras still open.
 
 ## Risks
 

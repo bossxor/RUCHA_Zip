@@ -16,7 +16,7 @@ public sealed class MainForm : Form
     private string? _archivePath;
     private IReadOnlyList<ArchiveEntry> _entries = [];
 
-    public MainForm(string? openPath = null)
+    public MainForm(string? openPath = null, string? launchMode = null, IReadOnlyList<string>? launchPaths = null)
     {
         _settings = SettingsStore.Load();
 
@@ -79,6 +79,22 @@ public sealed class MainForm : Form
 
         Load += async (_, _) =>
         {
+            if (launchMode == "--encrypt" && launchPaths is { Count: > 0 })
+            {
+                await EncryptPathsAsync(launchPaths.ToArray());
+                return;
+            }
+            if (launchMode == "--compress" && launchPaths is { Count: > 0 })
+            {
+                await CompressPathsAsync(launchPaths.ToArray());
+                return;
+            }
+            if (launchMode == "--decrypt" && launchPaths is { Count: > 0 })
+            {
+                await DecryptPathsAsync(launchPaths.ToArray());
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(openPath) || !File.Exists(openPath))
                 return;
             if (openPath.EndsWith(".renc", StringComparison.OrdinalIgnoreCase) || RencFile.IsRenc(openPath))

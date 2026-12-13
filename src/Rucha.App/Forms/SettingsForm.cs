@@ -135,10 +135,12 @@ public sealed class SettingsForm : Form
         apply.Click += (_, _) =>
         {
             ApplyToSettings();
-            AssociationService.Apply(_settings.AssociatedExtensions, Application.ExecutablePath);
+            var exe = Application.ExecutablePath;
+            AssociationService.Apply(_settings.AssociatedExtensions, exe);
+            ShellMenuService.Register(exe);
             SettingsStore.Save(_settings);
             MessageBox.Show(this,
-                "연결을 등록했습니다.\nWindows 10/11에서는 'Windows 기본 프로그램 설정'에서 Rucha를 기본으로 지정해야 할 수 있습니다.",
+                "연결·탐색기 메뉴를 등록했습니다.\nWindows 10/11에서는 'Windows 기본 프로그램 설정'에서 Rucha를 기본으로 지정해야 할 수 있습니다.",
                 "Rucha Zip");
         };
 

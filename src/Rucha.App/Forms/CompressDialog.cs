@@ -67,7 +67,8 @@ public sealed class CompressDialog : Form
             {
                 var chosen = sfd.FileName;
                 _archivePath.Text = chosen;
-                _format.SelectedIndex = Path.GetExtension(chosen).Equals(".7z", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                var extension = Path.GetExtension(chosen) ?? string.Empty;
+                _format.SelectedIndex = extension.Equals(".7z", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             }
         };
 
