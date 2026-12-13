@@ -13,6 +13,9 @@ public sealed class SevenZipCliEngine : IArchiveEngine
 {
     private readonly string _sevenZipPath;
 
+    /// <summary>Optional ZIP code page (e.g. 949 for CP949 Korean legacy names).</summary>
+    public int? ZipCodePage { get; set; }
+
     public SevenZipCliEngine(string? sevenZipPath = null)
     {
         _sevenZipPath = sevenZipPath ?? SevenZipLocator.FindSevenZipExecutable();
@@ -151,11 +154,13 @@ public sealed class SevenZipCliEngine : IArchiveEngine
         _ => "-aoa",
     };
 
-    private static List<string> BuildArgs(IEnumerable<string> parts, string? password)
+    private List<string> BuildArgs(IEnumerable<string> parts, string? password)
     {
         var args = new List<string> { "-y" };
         if (!string.IsNullOrEmpty(password))
             args.Add($"-p{password}");
+        if (ZipCodePage is int cp and > 0)
+            args.Add($"-mcp={cp}");
         args.AddRange(parts);
         return args;
     }

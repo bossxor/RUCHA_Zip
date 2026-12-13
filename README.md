@@ -28,7 +28,8 @@ pwsh scripts/publish-zip.ps1
 - Image preview, SHA-256 peek, exe warn, zip-slip guard
 - ALZ/EGG: list/extract via ESTsoft UnEGG (`native/unegg/`, non-commercial; see license)
 - Hotkeys: Ctrl+O/E/N/T, Del, F5
-- Packaging skeletons: `packaging/scoop`, `packaging/winget` (fill hash after release)
+- Packaging: `packaging/scoop`, `packaging/winget` (v0.1.0 SHA filled)
+- 최근 파일, 정보, 덮어쓰기 묻기, 텍스트 미리보기, CP949 ZIP, 휴대용 모드
 
 ## Docs
 

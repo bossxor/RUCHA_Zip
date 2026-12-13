@@ -10,6 +10,8 @@ public sealed class CompositeArchiveEngine : IArchiveEngine
     private readonly SevenZipCliEngine _sevenZip = new();
     private readonly Lazy<UnEggArchiveEngine?> _unEgg = new(CreateUnEgg);
 
+    public void Configure(int? zipCodePage = null) => _sevenZip.ZipCodePage = zipCodePage;
+
     public Task<IReadOnlyList<ArchiveEntry>> ListAsync(
         string archivePath,
         string? password = null,

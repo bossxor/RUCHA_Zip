@@ -12,13 +12,15 @@ public sealed class SettingsForm : Form
     private readonly ComboBox _rename;
     private readonly ComboBox _overwrite;
     private readonly TextBox _presets;
+    private readonly CheckBox _koreanCp;
+    private readonly CheckBox _deleteAfter;
 
     public SettingsForm(AppSettings settings)
     {
         _settings = settings;
         Text = "환경 설정";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(720, 560);
+        ClientSize = new Size(720, 600);
         MinimizeBox = false;
         MaximizeBox = false;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -43,6 +45,8 @@ public sealed class SettingsForm : Form
         _rename = (ComboBox)tabs.TabPages[0].Controls.Find("renameStyle", true)[0];
         _overwrite = (ComboBox)tabs.TabPages[0].Controls.Find("overwrite", true)[0];
         _presets = (TextBox)tabs.TabPages[0].Controls.Find("presets", true)[0];
+        _koreanCp = (CheckBox)tabs.TabPages[0].Controls.Find("koreanCp", true)[0];
+        _deleteAfter = (CheckBox)tabs.TabPages[0].Controls.Find("deleteAfter", true)[0];
     }
 
     private TabPage BuildGeneralPage()
@@ -87,7 +91,7 @@ public sealed class SettingsForm : Form
             Width = 220,
             DropDownStyle = ComboBoxStyle.DropDownList,
         };
-        overwrite.Items.AddRange(["묻기(현재는 덮어쓰기)", "덮어쓰기", "건너뛰기", "이름 변경"]);
+        overwrite.Items.AddRange(["묻기", "덮어쓰기", "건너뛰기", "이름 변경"]);
         overwrite.SelectedIndex = _settings.DefaultOverwrite switch
         {
             OverwritePolicy.Overwrite => 1,
@@ -96,10 +100,29 @@ public sealed class SettingsForm : Form
             _ => 0,
         };
 
+        var koreanCp = new CheckBox
+        {
+            Name = "koreanCp",
+            Left = 16,
+            Top = 156,
+            Width = 480,
+            Text = "ZIP 한글 경로에 CP949 사용 (레거시 아카이브)",
+            Checked = _settings.PreferKoreanZipCodePage,
+        };
+        var deleteAfter = new CheckBox
+        {
+            Name = "deleteAfter",
+            Left = 16,
+            Top = 184,
+            Width = 480,
+            Text = "풀기 성공 후 원본 삭제 (기본값)",
+            Checked = _settings.DeleteArchiveAfterExtract,
+        };
+
         page.Controls.Add(new Label
         {
             Left = 16,
-            Top = 160,
+            Top = 216,
             Width = 480,
             Text = "풀기 프리셋 폴더 (한 줄에 하나)",
         });
@@ -107,7 +130,7 @@ public sealed class SettingsForm : Form
         {
             Name = "presets",
             Left = 16,
-            Top = 184,
+            Top = 240,
             Width = 480,
             Height = 72,
             Multiline = true,
@@ -115,14 +138,14 @@ public sealed class SettingsForm : Form
             Text = string.Join(Environment.NewLine, _settings.ExtractPresets),
         };
 
-        var clean = new Button { Left = 16, Top = 270, Width = 200, Text = "임시 폴더 청소" };
+        var clean = new Button { Left = 16, Top = 330, Width = 200, Text = "임시 폴더 청소" };
         clean.Click += (_, _) =>
         {
             TempCleaner.CleanupOlderThan(TimeSpan.FromHours(1));
             MessageBox.Show(this, "1시간 이상 된 임시 폴더를 정리했습니다.", "Rucha Zip");
         };
 
-        var update = new Button { Left = 230, Top = 270, Width = 220, Text = "업데이트 확인 (수동)" };
+        var update = new Button { Left = 230, Top = 330, Width = 220, Text = "업데이트 확인 (수동)" };
         update.Click += async (_, _) =>
         {
             try
@@ -138,13 +161,26 @@ public sealed class SettingsForm : Form
             }
         };
 
+        var portable = new Button { Left = 16, Top = 370, Width = 280, Text = "휴대용 모드 켜기 (portable.flag)" };
+        portable.Click += (_, _) =>
+        {
+            var flag = Path.Combine(AppContext.BaseDirectory, "portable.flag");
+            File.WriteAllText(flag, "1");
+            MessageBox.Show(this,
+                "exe 옆 settings.json을 사용합니다.\n지금 설정을 한 번 저장하세요.",
+                "Rucha Zip");
+        };
+
         page.Controls.Add(openAfter);
         page.Controls.Add(dark);
         page.Controls.Add(rename);
         page.Controls.Add(overwrite);
+        page.Controls.Add(koreanCp);
+        page.Controls.Add(deleteAfter);
         page.Controls.Add(presets);
         page.Controls.Add(clean);
         page.Controls.Add(update);
+        page.Controls.Add(portable);
         return page;
     }
 
@@ -263,6 +299,8 @@ public sealed class SettingsForm : Form
         _settings.OpenFolderAfterExtract = _openAfter.Checked;
         _settings.DarkMode = _dark.Checked;
         _settings.RenameStyle = _rename.SelectedIndex;
+        _settings.PreferKoreanZipCodePage = _koreanCp.Checked;
+        _settings.DeleteArchiveAfterExtract = _deleteAfter.Checked;
         _settings.DefaultOverwrite = _overwrite.SelectedIndex switch
         {
             1 => OverwritePolicy.Overwrite,

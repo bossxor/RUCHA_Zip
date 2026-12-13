@@ -5,26 +5,29 @@ public sealed class ExtractDialog : Form
     private readonly TextBox _folder;
     private readonly CheckBox _namedFolder;
     private readonly CheckBox _openAfter;
+    private readonly CheckBox _deleteAfter;
     private readonly TextBox _password;
     private readonly ComboBox _preset;
 
     public string DestinationDirectory => _folder.Text.Trim();
     public bool CreateNamedFolder => _namedFolder.Checked;
     public bool OpenAfter => _openAfter.Checked;
+    public bool DeleteArchiveAfter => _deleteAfter.Checked;
     public string? Password => string.IsNullOrWhiteSpace(_password.Text) ? null : _password.Text;
 
     public ExtractDialog(
         string archivePath,
         string? initialFolder,
         bool openAfterDefault,
-        IReadOnlyList<string>? presets = null)
+        IReadOnlyList<string>? presets = null,
+        bool deleteAfterDefault = false)
     {
         Text = "압축 풀기";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(520, 260);
+        ClientSize = new Size(520, 300);
 
         Controls.Add(new Label { Left = 12, Top = 12, Width = 100, Text = "프리셋" });
         _preset = new ComboBox
@@ -80,18 +83,26 @@ public sealed class ExtractDialog : Form
             Text = "완료 후 폴더 열기",
             Checked = openAfterDefault,
         };
+        _deleteAfter = new CheckBox
+        {
+            Left = 12,
+            Top = 158,
+            Width = 480,
+            Text = "풀기 성공 후 원본 압축 파일 삭제",
+            Checked = deleteAfterDefault,
+        };
 
-        Controls.Add(new Label { Left = 12, Top = 164, Width = 60, Text = "암호" });
+        Controls.Add(new Label { Left = 12, Top = 192, Width = 60, Text = "암호" });
         _password = new TextBox
         {
             Left = 70,
-            Top = 160,
+            Top = 188,
             Width = 420,
             UseSystemPasswordChar = true,
         };
 
-        var ok = new Button { Text = "풀기", Left = 320, Top = 210, Width = 90, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "취소", Left = 420, Top = 210, Width = 80, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = "풀기", Left = 320, Top = 240, Width = 90, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "취소", Left = 420, Top = 240, Width = 80, DialogResult = DialogResult.Cancel };
         AcceptButton = ok;
         CancelButton = cancel;
 
@@ -100,6 +111,7 @@ public sealed class ExtractDialog : Form
         Controls.Add(browse);
         Controls.Add(_namedFolder);
         Controls.Add(_openAfter);
+        Controls.Add(_deleteAfter);
         Controls.Add(_password);
         Controls.Add(ok);
         Controls.Add(cancel);

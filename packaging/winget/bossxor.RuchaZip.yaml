@@ -20,6 +20,6 @@ Installers:
       - RelativeFilePath: Rucha.exe
         PortableCommandAlias: rucha-gui
     InstallerUrl: https://github.com/bossxor/RUCHA_Zip/releases/download/v0.1.0/RuchaZip-win-x64.zip
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    InstallerSha256: 53C03C329E22D08E62D32BB899C240CE5C2B6E0547F68ED298FA9C755A663935
 ManifestType: singleton
 ManifestVersion: 1.6.0

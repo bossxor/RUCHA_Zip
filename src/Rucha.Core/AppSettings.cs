@@ -12,6 +12,9 @@ public sealed class AppSettings
     /// <summary>0 = name (2), 1 = name_yyyyMMdd</summary>
     public int RenameStyle { get; set; }
     public List<string> ExtractPresets { get; set; } = [];
+    public bool DeleteArchiveAfterExtract { get; set; }
+    /// <summary>Use CP949 for ZIP paths that are not UTF-8 (Korean legacy archives).</summary>
+    public bool PreferKoreanZipCodePage { get; set; } = true;
 
     public static AppSettings CreateDefault()
     {

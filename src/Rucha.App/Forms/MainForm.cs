@@ -10,17 +10,19 @@ namespace Rucha.App;
 
 public sealed class MainForm : Form
 {
-    private readonly IArchiveEngine _engine = new CompositeArchiveEngine();
+    private readonly CompositeArchiveEngine _engine = new();
     private readonly AppSettings _settings;
     private readonly ListView _list;
     private readonly StatusStrip _status;
     private readonly ToolStripStatusLabel _statusText;
+    private readonly ToolStripDropDownButton _recentsButton;
     private string? _archivePath;
     private IReadOnlyList<ArchiveEntry> _entries = [];
 
     public MainForm(string? openPath = null, string? launchMode = null, IReadOnlyList<string>? launchPaths = null)
     {
         _settings = SettingsStore.Load();
+        _engine.Configure(zipCodePage: _settings.PreferKoreanZipCodePage ? 949 : null);
 
         Text = "Rucha Zip";
         Width = 960;
@@ -30,6 +32,9 @@ public sealed class MainForm : Form
 
         var toolbar = new ToolStrip();
         toolbar.Items.Add(Button("열기", OpenArchiveClicked));
+        _recentsButton = new ToolStripDropDownButton("최근") { DisplayStyle = ToolStripItemDisplayStyle.Text };
+        RebuildRecentsMenu();
+        toolbar.Items.Add(_recentsButton);
         toolbar.Items.Add(Button("풀기", ExtractClicked));
         toolbar.Items.Add(Button("일괄 풀기", BatchExtractClicked));
         toolbar.Items.Add(Button("새로 압축", CompressClicked));
@@ -41,6 +46,12 @@ public sealed class MainForm : Form
         toolbar.Items.Add(Button("파일 복호화", DecryptClicked));
         toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(Button("설정", SettingsClicked));
+        toolbar.Items.Add(Button("정보", (_, _) =>
+        {
+            using var about = new AboutForm();
+            ThemeService.Apply(about, _settings.DarkMode);
+            about.ShowDialog(this);
+        }));
 
         KeyPreview = true;
         KeyDown += MainForm_KeyDown;
@@ -61,7 +72,7 @@ public sealed class MainForm : Form
         var listMenu = new ContextMenuStrip();
         var hashItem = new ToolStripMenuItem("선택 항목 SHA-256 (임시 추출)");
         hashItem.Click += async (_, _) => await HashSelectedAsync();
-        var previewItem = new ToolStripMenuItem("이미지 미리보기");
+        var previewItem = new ToolStripMenuItem("미리보기");
         previewItem.Click += async (_, _) => await PreviewSelectedAsync();
         var infoItem = new ToolStripMenuItem("포맷 지원 안내");
         infoItem.Click += (_, _) =>
@@ -93,7 +104,11 @@ public sealed class MainForm : Form
             if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
                 return;
             var path = files[0];
-            if (files.Length == 1 && path.EndsWith(".renc", StringComparison.OrdinalIgnoreCase))
+            if (files.Length == 1 && (
+                    path.EndsWith(".renc", StringComparison.OrdinalIgnoreCase)
+                    || path.EndsWith(".ezc", StringComparison.OrdinalIgnoreCase)
+                    || RencFile.IsRenc(path)
+                    || EzcFile.IsEzc(path)))
                 await DecryptPathsAsync([path]);
             else if (Directory.Exists(path) || files.Length > 1 || !LooksLikeArchive(path))
                 await CompressPathsAsync(files);
@@ -105,6 +120,8 @@ public sealed class MainForm : Form
         {
             TempCleaner.CleanupOlderThan(TimeSpan.FromDays(1));
             ThemeService.Apply(this, _settings.DarkMode);
+            if (string.IsNullOrWhiteSpace(openPath) && launchMode is null)
+                ShowEmptyHint();
 
             if (launchMode == "--encrypt" && launchPaths is { Count: > 0 })
             {
@@ -306,7 +323,8 @@ public sealed class MainForm : Form
             _archivePath,
             _settings.LastExtractDirectory,
             _settings.OpenFolderAfterExtract,
-            _settings.ExtractPresets);
+            _settings.ExtractPresets,
+            _settings.DeleteArchiveAfterExtract);
         if (dlg.ShowDialog(this) != DialogResult.OK)
             return;
 
@@ -337,9 +355,14 @@ public sealed class MainForm : Form
                 return;
         }
 
+        var overwrite = ResolveOverwrite(dest);
+        if (overwrite is null)
+            return;
+
         var password = dlg.Password;
         var archive = _archivePath;
         var openAfter = dlg.OpenAfter;
+        var deleteAfter = dlg.DeleteArchiveAfter;
 
         using var progress = new ProgressForm("압축 풀기");
         progress.Owner = this;
@@ -350,9 +373,7 @@ public sealed class MainForm : Form
             {
                 DestinationDirectory = dest,
                 Password = password,
-                Overwrite = _settings.DefaultOverwrite == OverwritePolicy.Ask
-                    ? OverwritePolicy.Overwrite
-                    : _settings.DefaultOverwrite,
+                Overwrite = overwrite.Value,
                 Paths = selected.Count > 0 ? selected : null,
             }, ct);
         });
@@ -362,7 +383,17 @@ public sealed class MainForm : Form
 
         _settings.LastExtractDirectory = dlg.DestinationDirectory;
         _settings.OpenFolderAfterExtract = openAfter;
+        _settings.DeleteArchiveAfterExtract = deleteAfter;
         SettingsStore.Save(_settings);
+
+        if (deleteAfter)
+        {
+            try { File.Delete(archive); } catch { /* ignore locked */ }
+            _archivePath = null;
+            _entries = [];
+            _list.Items.Clear();
+            Text = "Rucha Zip";
+        }
 
         if (openAfter)
             Process.Start(new ProcessStartInfo { FileName = dest, UseShellExecute = true });
@@ -510,8 +541,51 @@ public sealed class MainForm : Form
         if (dlg.ShowDialog(this) == DialogResult.OK)
         {
             SettingsStore.Save(_settings);
+            _engine.Configure(zipCodePage: _settings.PreferKoreanZipCodePage ? 949 : null);
             ThemeService.Apply(this, _settings.DarkMode);
+            RebuildRecentsMenu();
         }
+    }
+
+    private void RebuildRecentsMenu()
+    {
+        _recentsButton.DropDownItems.Clear();
+        var any = false;
+        foreach (var path in _settings.RecentFiles.Where(File.Exists).Take(12))
+        {
+            any = true;
+            var item = new ToolStripMenuItem(path);
+            var captured = path;
+            item.Click += async (_, _) => await OpenArchiveAsync(captured);
+            _recentsButton.DropDownItems.Add(item);
+        }
+
+        if (!any)
+            _recentsButton.DropDownItems.Add(new ToolStripMenuItem("(최근 파일 없음)") { Enabled = false });
+    }
+
+    private void ShowEmptyHint()
+    {
+        _statusText.Text = "파일을 열거나 끌어다 놓으세요 · 최근 메뉴 사용 가능";
+    }
+
+    private OverwritePolicy? ResolveOverwrite(string dest)
+    {
+        var policy = _settings.DefaultOverwrite;
+        if (policy != OverwritePolicy.Ask)
+            return policy;
+
+        var hasExisting = Directory.Exists(dest) &&
+                          Directory.EnumerateFileSystemEntries(dest).Any();
+        if (!hasExisting)
+            return OverwritePolicy.Overwrite;
+
+        using var ask = new OverwriteAskForm(
+            "대상 폴더에 파일이 있습니다. 어떻게 할까요?");
+        ThemeService.Apply(ask, _settings.DarkMode);
+        if (ask.ShowDialog(this) != DialogResult.OK)
+            return null;
+        return ask.Choice;
     }
 
     private void MainForm_KeyDown(object? sender, KeyEventArgs e)
@@ -660,9 +734,11 @@ public sealed class MainForm : Form
             return;
 
         var ext = Path.GetExtension(entry.Path).ToLowerInvariant();
-        if (ext is not (".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp"))
+        var isImage = ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp";
+        var isText = ext is ".txt" or ".md" or ".log" or ".csv" or ".json" or ".xml" or ".ini" or ".cs" or ".js";
+        if (!isImage && !isText)
         {
-            MessageBox.Show(this, "이미지 미리보기는 png/jpg/gif/bmp/webp만 지원합니다.", "Rucha Zip");
+            MessageBox.Show(this, "미리보기: 이미지 또는 텍스트(.txt/.md/.log/…)만 지원합니다.", "Rucha Zip");
             return;
         }
 
@@ -686,16 +762,34 @@ public sealed class MainForm : Form
                 Height = 600,
                 StartPosition = FormStartPosition.CenterParent,
             };
-            var pic = new PictureBox
+            if (isImage)
             {
-                Dock = DockStyle.Fill,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                Image = Image.FromFile(file),
-            };
-            form.Controls.Add(pic);
-            ThemeService.Apply(form, _settings.DarkMode);
-            form.ShowDialog(this);
-            pic.Image?.Dispose();
+                var pic = new PictureBox
+                {
+                    Dock = DockStyle.Fill,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    Image = Image.FromFile(file),
+                };
+                form.Controls.Add(pic);
+                ThemeService.Apply(form, _settings.DarkMode);
+                form.ShowDialog(this);
+                pic.Image?.Dispose();
+            }
+            else
+            {
+                var box = new TextBox
+                {
+                    Dock = DockStyle.Fill,
+                    Multiline = true,
+                    ScrollBars = ScrollBars.Both,
+                    ReadOnly = true,
+                    Font = new Font("Consolas", 10f),
+                    Text = await File.ReadAllTextAsync(file),
+                };
+                form.Controls.Add(box);
+                ThemeService.Apply(form, _settings.DarkMode);
+                form.ShowDialog(this);
+            }
         }
         catch (Exception ex)
         {
@@ -714,6 +808,7 @@ public sealed class MainForm : Form
         if (_settings.RecentFiles.Count > 20)
             _settings.RecentFiles.RemoveRange(20, _settings.RecentFiles.Count - 20);
         SettingsStore.Save(_settings);
+        RebuildRecentsMenu();
     }
 
     private string? PromptPassword(string message)

@@ -1,7 +1,7 @@
 # Rucha Zip Design
 
 Date: 2026-05-13  
-Status: Approved for phased implementation (Phase 0 only landed in repo)  
+Status: Phases 0–10 landed (2026-12); COM in-proc shell deferred (HKCU verbs)  
 Working directory: `f:\AI\tool\rucha_zip`
 
 ## Summary
@@ -252,7 +252,7 @@ Visual tone: dense utility UI, minimal chrome. Brand **Rucha** as the primary wi
 
 Stop after each phase for a manual smoke. Do not implement everything in one pass.
 
-**Current repo state:** Viewer/compress/settings/shell-thin/`.renc`/SFX/split/add-delete/batch/dark/hotkeys/preview/hash/update-manual landed. `.ezc` still needs samples. COM shell DLL / alz-egg dedicated / winget still open.
+**Current repo state:** Viewer/compress/settings/HKCU shell/`.renc`/`.ezc` decrypt/SFX/split/add-delete/batch/dark/hotkeys/preview/text preview/hash/update-manual/ALZ·EGG UnEGG/presets/repair/portable/winget+scoop skeletons landed. COM in-proc shell DLL deferred. Winget/scoop SHA filled on GitHub release.
 
 ## Risks
 
@@ -272,7 +272,7 @@ Stop after each phase for a manual smoke. Do not implement everything in one pas
 
 ## Resume hint
 
-Next session: start **Phase 2** WinForms viewer (open/list/extract dialog/progress). Engine already: `SevenZipCliEngine` + `PathSafety`. `.ezc` read-compat = **yes** (Phase 9a spike).
+Shipped through Phase 10 extras. Remaining optional: COM shell DLL, vendor `.ezc` golden fixtures, publish release hashes.
 
 ## Rejected
 
