@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/bossxor/RUCHA_Zip/releases/download/v0.1.1/RuchaZip-win-x64.zip",
-      "hash": "d236fc81e33b86215b84b33a3c6c0a1912daaa9277965234ed0aabf090ab8df7"
+      "hash": "233ec8f21678e456dd4758d9a45dd74c85284d536c1e43fb329aaa5158b8f1dd"
     }
   },
   "bin": "Rucha.exe",
