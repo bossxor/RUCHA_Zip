@@ -14,6 +14,8 @@ Windows desktop archive manager inspired by Bandizip’s daily workflows and lig
 - Explorer context-menu shortcuts that call the same engine
 - Carry over Bandizip practical behaviors (smart extract, overwrite policies, code page, split, SFX, etc.)
 - Stay as light as possible: no WebView, no promo network calls, lazy-load engine
+- Optional **file encryption** (EasyCrypt-like UX): encrypt/decrypt files from shell/GUI with AES-256, ad-free
+- Accepted extras below (1–16, 18–19); **no user CLI**
 
 ## Non-goals
 
@@ -23,6 +25,7 @@ Windows desktop archive manager inspired by Bandizip’s daily workflows and lig
 - **Any advertising**: banners, popups, sponsors, affiliate links, Coupang/store pushes, HoneyView/BandiView install prompts, promo on start/exit/update, “recommendation” telemetry
 - Full AMSI malware UI in v1 (deferred)
 - Advanced broken-archive repair tooling in v1 (CRC test is in scope)
+- **User-facing CLI** (no `rucha`/`bz`-style console product; GUI + shell only)
 
 ## Product one-liner
 
@@ -44,8 +47,32 @@ Reference only: installed Bandizip UI strings (`Korean.lang`), `bz` CLI, setting
 | Modify | Add/delete/rename when format allows; clear errors when not |
 | Test | Integrity test |
 | Settings | General / associations / shell / extract / compress / view / security (temp) / misc / language |
-| Shell | Double-click policy, extract/compress shortcuts, submenu, DnD add-to-zip |
+| Shell | Double-click policy, extract/compress shortcuts, submenu, DnD add-to-zip; encrypt/decrypt shortcuts |
 | UX | Duplicate-file dialog, password prompt, progress+pause, optional tray minimize, low priority |
+| File crypto | EasyCrypt-like: multi-file AES-256 encrypt/decrypt, progress, optional email-attach after encrypt (no ads) |
+
+### Accepted extras (user pick 2026-05-13)
+
+| # | Feature | Notes |
+|---|---------|--------|
+| 1 | Portable mode default | Settings/recents beside exe when portable marker present |
+| 2 | Batch queue | Multiple archives queued; one progress UI |
+| 3 | Smart rename on conflict | Rules e.g. `(2)` or `_yyyyMMdd` |
+| 4 | Dark mode | Follow system theme; no decorative chrome |
+| 5 | Full keyboard map | Bandizip-like shortcuts + user remap |
+| 6 | Extract destination presets | Pin frequent paths; “extract to new folder” |
+| 7 | Compress profiles | One-click e.g. “mail 25MB split zip”, “max 7z” |
+| 8 | alz / egg read | Korean legacy; separate backend if 7z insufficient |
+| 9 | Simple in-app preview | Image/doc peek without installing viewers |
+| 10 | Hash display | Selected file SHA-256 (and friends) |
+| 11 | Extract and open | Open Explorer/default app after extract |
+| 12 | Minimal shell presets | Compact right-click / Send To style presets |
+| 13 | Association repair | One-click restore file associations |
+| 14 | Executable warn | Confirm before extract/run `.exe/.js/...` |
+| 15 | Zip-slip guard | Block `../` path escape (**security baseline**) |
+| 16 | Temp auto-clean | Wipe preview/temp leftovers |
+| 18 | winget / scoop | Package after first releasable build |
+| 19 | Ad-free auto-update | GitHub Releases only; **default OFF** |
 
 ### Explicitly out
 
@@ -53,6 +80,31 @@ Reference only: installed Bandizip UI strings (`Korean.lang`), `bz` CLI, setting
 - HoneyView / BandiView / other viewer install or store prompts
 - Store-specific uninstall flows
 - Promotional chrome on update notifications (update check itself is optional and ad-free)
+- User-facing CLI (#17 rejected)
+- Cloning EasyCrypt adware, trademarks, or proprietary `.ezc` wire format **unless** user later requires read-compat (see below)
+
+### EasyCrypt-like module (approved direction)
+
+Reference: EasyCrypt 2.x UX (AES-256 file encrypt, shell encrypt/decrypt, multi-file, email send, `.ezc` output). Rucha does **not** bundle EasyCrypt and ships **no ads**.
+
+**In scope (equivalent UX, open format):**
+- Encrypt selected file(s) → password → output encrypted container (proposed ext: `.renc` or similar)
+- Decrypt container → restore original name/bytes
+- Shell: Encrypt / Decrypt; double-click decrypt prompt
+- Progress + optional low priority; optional delete source after successful encrypt (explicit confirm)
+- Optional “attach to mail” after encrypt via default MAPI client
+- Crypto: AES-256-GCM (or AES-256-CTR + HMAC); passphrase via strong KDF (e.g. Argon2id or PBKDF2-HMAC-SHA512 with high iterations); format documented in-repo
+
+**Format decision (user: B, 2026-05-13): `.ezc` read compat required**
+
+| Direction | Detail |
+|-----------|--------|
+| **Must** | Decrypt EasyCrypt **2.x** `.ezc` files users already have (password prompt → restore original) |
+| **Must** | Encrypt path for *new* files: prefer documented open `.renc` **and/or** write `.ezc` if format fully understood and legal to interoperate |
+| **Spike first** | Phase 9a: reverse-engineer / document EasyCrypt 2.x container (magic, KDF, AES mode, AAD, multi-file layout) on sample files; write format notes under `docs/` |
+| **Fallback** | If `.ezc` write is unsafe/unclear: **read `.ezc` + write `.renc` only**, UI states “opens EasyCrypt 2.x; new encrypts use Rucha format” |
+| **Non-goal** | Password recovery; supporting abandoned EasyCrypt 1.x (vendor already broke compat) unless samples prove trivial |
+| **Legal/ethics** | Interop for user-owned ciphertext only; no bundling EasyCrypt binaries; no adware |
 
 ## Ad-zero policy (hard rules)
 
@@ -154,17 +206,22 @@ Visual tone: dense utility UI, minimal chrome. Brand **Rucha** as the primary wi
 | Phase | Deliverable | Done when |
 |-------|-------------|-----------|
 | **0 Spec** | This document + README in git | Pushed |
-| **1 Engine smoke** | Core+Engine console list/x/a/t | zip/7z round-trip + password zip |
+| **1 Engine smoke** | Core+Engine automated tests (no shipped CLI) list/x/a/t | zip/7z round-trip + password zip |
 | **2 Viewer GUI** | Open, list, code page, extract dialog, progress | Daily extract works |
 | **3 Compress GUI** | New archive, level, password, split, test | Daily zip/7z compress |
 | **4 Settings** | settings.json tabs, recents, tray option | Settings survive restart |
 | **5 Shell** | Context extract/compress, double-click policy | Explorer shortcuts work |
 | **6 Polish** | SFX, modify, format limitation messaging | Remaining C-scope items |
-| **7 Release docs** | LICENSE notes for 7z, packaging notes | Ready to distribute |
+| **7 Extras A** | #15 zip-slip, #14 exe warn, #1 portable, #2 batch, #7 profiles, #11 extract-open | Security + daily UX |
+| **8 Extras B** | #3 rename rules, #4 dark, #5 hotkeys, #6 presets, #10 hash, #12/#13 shell/assoc, #16 temp clean | Comfort |
+| **9a .ezc spike** | Document EasyCrypt 2.x `.ezc` layout from samples | Can decrypt known test `.ezc` or record blocker |
+| **9b File crypto** | Decrypt `.ezc`; encrypt `.renc` and/or `.ezc` if spike OK; shell hooks | Multi-file round-trip + open existing `.ezc` |
+| **10 Extras C** | #8 alz/egg, #9 preview, #18 winget/scoop, #19 GitHub update OFF-by-default | Heavier / packaging |
+| **11 Release docs** | LICENSE notes for 7z + crypto format spec | Ready to distribute |
 
 Stop after each phase for a manual smoke. Do not implement everything in one pass.
 
-**Current repo state:** Phase 0 only. Phases 1–7 deferred.
+**Current repo state:** Phase 0 design (updated with extras + EasyCrypt-like). Implementation still deferred.
 
 ## Risks
 
@@ -172,13 +229,20 @@ Stop after each phase for a manual smoke. Do not implement everything in one pas
 - Shell extension stability: start with minimal menus; prefer out-of-proc work
 - ZIP Korean code pages: manual + auto switch required
 - LGPL `7z.dll`: dynamic link + license notice
+- Scope creep from extras 1–19: keep phase gates; ship security (#15) before polish
+- EasyCrypt `.ezc` compat (required): proprietary; spike may fail or only get read support — schedule 9a before promising write
 
 ## Success criteria
 
 - Replace Bandizip for: smart extract from Explorer, password zip/7z, browse+selective extract, persisted settings
+- Replace EasyCrypt for daily use: open existing **2.x `.ezc`**, new encrypts ad-free (`.renc` and/or `.ezc` after spike)
 - Ad path count = 0
 - Cold start / idle RSS ≤ Bandizip on same machine, or documented gap with startup cuts planned
 
 ## Resume hint
 
-Next session: start **Phase 1** (`Rucha.Core` + `Rucha.Engine` + console smoke against `7z.dll`).
+Next session: start **Phase 1** (`Rucha.Core` + `Rucha.Engine` + automated smoke against `7z.dll`). No user CLI. `.ezc` read-compat = **yes** (Phase 9a spike).
+
+## Rejected
+
+- User-facing CLI (#17)
