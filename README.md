@@ -2,22 +2,6 @@
 
 Lightweight Windows archive manager. Bandizip-like workflows, **no ads**.
 
-## Status
-
-| Phase | Status |
-|-------|--------|
-| 0 Design | done |
-| 1 Engine (`7z.exe` host) | done |
-| 2 Viewer GUI | done |
-| 3 Compress GUI (+ profiles) | done |
-| 4 Settings + associations + Windows default-apps link | done |
-| `.renc` file crypto | done (open format) |
-| EasyCrypt `.ezc` | pending (Phase 9a spike) |
-| Shell extension / extras | pending |
-
-Design: [docs/superpowers/specs/2026-05-13-rucha-zip-design.md](docs/superpowers/specs/2026-05-13-rucha-zip-design.md)  
-`.renc` format: [docs/crypto/renc-format.md](docs/crypto/renc-format.md)
-
 ## Run
 
 ```powershell
@@ -26,22 +10,30 @@ dotnet run --project src/Rucha.App/Rucha.App.csproj
 dotnet test Rucha.sln
 ```
 
-Bundled `native/7z` is copied to the app output. Or set `RUCHA_7Z`.
+## Shipped
 
-## Features now
+- Open / list / extract / compress (ZIP, 7Z) / test / add / delete
+- SFX (`.exe`), split volumes (25/100/700MB), compress profiles
+- Batch extract queue
+- Settings: associations grid, Windows default-apps link, dark mode, overwrite/rename prefs, temp clean, manual update check
+- Thin Explorer verbs (HKCU)
+- `.renc` AES-256-GCM encrypt/decrypt
+- Image preview, SHA-256 peek, exe warn, zip-slip guard, format capability hints
+- Hotkeys: Ctrl+O/E/N/T, Del, F5
 
-- Open / list / extract / compress (ZIP, 7Z) / test
-- Drag-drop, password fields, progress + cancel
-- Settings: association checkboxes by group, essential/all/none/apply, **Windows 기본 프로그램 설정**
-- File encrypt/decrypt to `.renc` (AES-256-GCM)
+## Not done yet
 
-## Hard rules
+- EasyCrypt `.ezc` decrypt (needs known-password sample — probe dumps header)
+- Full COM shell DLL
+- alz/egg dedicated backend if 7z fails
+- winget/scoop package
 
-- No ads / affiliates / cross-promos
-- No Bandizip asset copying
-- No password recovery
-- No user-facing CLI
+## Docs
+
+- [Design](docs/superpowers/specs/2026-05-13-rucha-zip-design.md)
+- [`.renc` format](docs/crypto/renc-format.md)
+- [`.ezc` spike](docs/crypto/ezc-spike-notes.md)
 
 ## License
 
-MIT for Rucha code. Bundled 7-Zip under `native/7z/` — see `native/7z/License.txt`.
+MIT for Rucha. Bundled 7-Zip under `native/7z/` — see `License.txt` there.

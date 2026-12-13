@@ -8,6 +8,9 @@ public sealed class SettingsForm : Form
     private readonly AppSettings _settings;
     private readonly Dictionary<string, CheckBox> _checks = new(StringComparer.OrdinalIgnoreCase);
     private readonly CheckBox _openAfter;
+    private readonly CheckBox _dark;
+    private readonly ComboBox _rename;
+    private readonly ComboBox _overwrite;
 
     public SettingsForm(AppSettings settings)
     {
@@ -35,6 +38,9 @@ public sealed class SettingsForm : Form
         CancelButton = cancel;
 
         _openAfter = (CheckBox)tabs.TabPages[0].Controls.Find("openAfter", true)[0];
+        _dark = (CheckBox)tabs.TabPages[0].Controls.Find("darkMode", true)[0];
+        _rename = (ComboBox)tabs.TabPages[0].Controls.Find("renameStyle", true)[0];
+        _overwrite = (ComboBox)tabs.TabPages[0].Controls.Find("overwrite", true)[0];
     }
 
     private TabPage BuildGeneralPage()
@@ -49,7 +55,74 @@ public sealed class SettingsForm : Form
             Text = "압축 풀기 완료 후 대상 폴더 열기",
             Checked = _settings.OpenFolderAfterExtract,
         };
+        var dark = new CheckBox
+        {
+            Name = "darkMode",
+            Left = 16,
+            Top = 48,
+            Width = 400,
+            Text = "다크 모드",
+            Checked = _settings.DarkMode,
+        };
+        page.Controls.Add(new Label { Left = 16, Top = 88, Width = 120, Text = "이름 충돌" });
+        var rename = new ComboBox
+        {
+            Name = "renameStyle",
+            Left = 140,
+            Top = 84,
+            Width = 220,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+        };
+        rename.Items.AddRange(["name (2).ext", "name_yyyyMMdd.ext"]);
+        rename.SelectedIndex = Math.Clamp(_settings.RenameStyle, 0, 1);
+
+        page.Controls.Add(new Label { Left = 16, Top = 124, Width = 120, Text = "덮어쓰기 기본" });
+        var overwrite = new ComboBox
+        {
+            Name = "overwrite",
+            Left = 140,
+            Top = 120,
+            Width = 220,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+        };
+        overwrite.Items.AddRange(["묻기(현재는 덮어쓰기)", "덮어쓰기", "건너뛰기", "이름 변경"]);
+        overwrite.SelectedIndex = _settings.DefaultOverwrite switch
+        {
+            OverwritePolicy.Overwrite => 1,
+            OverwritePolicy.Skip => 2,
+            OverwritePolicy.Rename => 3,
+            _ => 0,
+        };
+
+        var clean = new Button { Left = 16, Top = 170, Width = 200, Text = "임시 폴더 청소" };
+        clean.Click += (_, _) =>
+        {
+            TempCleaner.CleanupOlderThan(TimeSpan.FromHours(1));
+            MessageBox.Show(this, "1시간 이상 된 임시 폴더를 정리했습니다.", "Rucha Zip");
+        };
+
+        var update = new Button { Left = 230, Top = 170, Width = 220, Text = "업데이트 확인 (수동)" };
+        update.Click += async (_, _) =>
+        {
+            try
+            {
+                var tag = await UpdateChecker.CheckLatestTagAsync();
+                MessageBox.Show(this,
+                    tag is null ? "릴리스 정보를 찾지 못했습니다." : $"최신 GitHub 태그: {tag}\n(자동 확인은 기본 OFF)",
+                    "Rucha Zip");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "확인 실패: " + ex.Message, "Rucha Zip");
+            }
+        };
+
         page.Controls.Add(openAfter);
+        page.Controls.Add(dark);
+        page.Controls.Add(rename);
+        page.Controls.Add(overwrite);
+        page.Controls.Add(clean);
+        page.Controls.Add(update);
         return page;
     }
 
@@ -157,6 +230,15 @@ public sealed class SettingsForm : Form
     private void ApplyToSettings()
     {
         _settings.OpenFolderAfterExtract = _openAfter.Checked;
+        _settings.DarkMode = _dark.Checked;
+        _settings.RenameStyle = _rename.SelectedIndex;
+        _settings.DefaultOverwrite = _overwrite.SelectedIndex switch
+        {
+            1 => OverwritePolicy.Overwrite,
+            2 => OverwritePolicy.Skip,
+            3 => OverwritePolicy.Rename,
+            _ => OverwritePolicy.Ask,
+        };
         _settings.AssociatedExtensions = _checks
             .Where(kv => kv.Value.Checked)
             .Select(kv => kv.Key)

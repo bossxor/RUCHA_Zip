@@ -252,7 +252,7 @@ Visual tone: dense utility UI, minimal chrome. Brand **Rucha** as the primary wi
 
 Stop after each phase for a manual smoke. Do not implement everything in one pass.
 
-**Current repo state:** Phases 0–4 + `.renc` crypto + thin HKCU shell verbs landed. `.ezc` spike blocked on samples. Full COM shell DLL / remaining extras still open.
+**Current repo state:** Viewer/compress/settings/shell-thin/`.renc`/SFX/split/add-delete/batch/dark/hotkeys/preview/hash/update-manual landed. `.ezc` still needs samples. COM shell DLL / alz-egg dedicated / winget still open.
 
 ## Risks
 

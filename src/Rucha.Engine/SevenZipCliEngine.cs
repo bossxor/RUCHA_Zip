@@ -80,8 +80,22 @@ public sealed class SevenZipCliEngine : IArchiveEngine
             "a",
             $"-t{type}",
             $"-mx={level}",
-            archivePath,
         };
+
+        if (options.CreateSfx)
+        {
+            // 7z.exe -sfx uses module beside 7z.exe (7z.sfx)
+            args.Add("-sfx");
+            if (!archivePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                archivePath = Path.ChangeExtension(archivePath, ".exe");
+            if (File.Exists(archivePath))
+                File.Delete(archivePath);
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.VolumeSize))
+            args.Add($"-v{options.VolumeSize}");
+
+        args.Add(archivePath);
         args.AddRange(sourcePaths);
 
         await RunAsync(BuildArgs(args, options.Password), ct);
@@ -93,6 +107,39 @@ public sealed class SevenZipCliEngine : IArchiveEngine
         CancellationToken ct = default)
     {
         await RunAsync(BuildArgs(["t", archivePath], password), ct);
+    }
+
+    public async Task AddAsync(
+        string archivePath,
+        IReadOnlyList<string> sourcePaths,
+        string? password = null,
+        CancellationToken ct = default)
+    {
+        if (!FormatCapabilities.SupportsModify(archivePath))
+            throw new NotSupportedException($"이 포맷은 수정(추가)을 지원하지 않습니다: {Path.GetExtension(archivePath)}");
+        if (sourcePaths.Count == 0)
+            throw new ArgumentException("No source paths.", nameof(sourcePaths));
+
+        var args = new List<string> { "a", archivePath };
+        args.AddRange(sourcePaths);
+        await RunAsync(BuildArgs(args, password), ct);
+    }
+
+    public async Task DeleteAsync(
+        string archivePath,
+        IReadOnlyList<string> entryPaths,
+        string? password = null,
+        CancellationToken ct = default)
+    {
+        if (!FormatCapabilities.SupportsModify(archivePath))
+            throw new NotSupportedException($"이 포맷은 수정(삭제)을 지원하지 않습니다: {Path.GetExtension(archivePath)}");
+        if (entryPaths.Count == 0)
+            throw new ArgumentException("No entry paths.", nameof(entryPaths));
+
+        PathSafety.EnsureAllSafe(entryPaths);
+        var args = new List<string> { "d", archivePath };
+        args.AddRange(entryPaths);
+        await RunAsync(BuildArgs(args, password), ct);
     }
 
     private static string OverwriteSwitch(OverwritePolicy policy) => policy switch

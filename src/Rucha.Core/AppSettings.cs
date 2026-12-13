@@ -7,6 +7,11 @@ public sealed class AppSettings
     public bool OpenFolderAfterExtract { get; set; } = true;
     public string? LastExtractDirectory { get; set; }
     public string? LastCompressDirectory { get; set; }
+    public bool DarkMode { get; set; }
+    public OverwritePolicy DefaultOverwrite { get; set; } = OverwritePolicy.Ask;
+    /// <summary>0 = name (2), 1 = name_yyyyMMdd</summary>
+    public int RenameStyle { get; set; }
+    public List<string> ExtractPresets { get; set; } = [];
 
     public static AppSettings CreateDefault()
     {

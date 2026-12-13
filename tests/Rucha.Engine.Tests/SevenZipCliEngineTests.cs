@@ -95,6 +95,36 @@ public class SevenZipCliEngineTests
         await Task.CompletedTask;
     }
 
+    [Fact]
+    public async Task Zip_add_and_delete()
+    {
+        var root = CreateTempDir();
+        try
+        {
+            var src = Path.Combine(root, "src");
+            Directory.CreateDirectory(src);
+            var a = Path.Combine(src, "a.txt");
+            var b = Path.Combine(src, "b.txt");
+            await File.WriteAllTextAsync(a, "A");
+            await File.WriteAllTextAsync(b, "B");
+
+            var archive = Path.Combine(root, "m.zip");
+            var engine = CreateEngine();
+            await engine.CompressAsync(archive, [a], new CompressOptions { Format = ArchiveFormat.Zip });
+            await engine.AddAsync(archive, [b]);
+            var listed = await engine.ListAsync(archive);
+            Assert.Equal(2, listed.Count(e => e.Path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)));
+
+            await engine.DeleteAsync(archive, ["b.txt"]);
+            listed = await engine.ListAsync(archive);
+            Assert.DoesNotContain(listed, e => e.Path.EndsWith("b.txt", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
     private static string CreateTempDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), "rucha-tests", Guid.NewGuid().ToString("N"));

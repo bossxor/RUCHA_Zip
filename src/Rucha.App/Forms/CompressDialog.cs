@@ -9,12 +9,22 @@ public sealed class CompressDialog : Form
     private readonly ComboBox _format;
     private readonly NumericUpDown _level;
     private readonly TextBox _password;
+    private readonly CheckBox _sfx;
+    private readonly ComboBox _split;
 
     public IReadOnlyList<string> SourcePaths => _files.Items.Cast<string>().ToList();
     public string ArchivePath => _archivePath.Text.Trim();
     public ArchiveFormat Format => _format.SelectedIndex == 1 ? ArchiveFormat.SevenZip : ArchiveFormat.Zip;
     public int Level => (int)_level.Value;
     public string? Password => string.IsNullOrWhiteSpace(_password.Text) ? null : _password.Text;
+    public bool CreateSfx => _sfx.Checked;
+    public string? VolumeSize => _split.SelectedIndex switch
+    {
+        1 => "25m",
+        2 => "100m",
+        3 => "700m",
+        _ => null,
+    };
 
     public CompressDialog(IEnumerable<string>? initialFiles = null, string? initialDir = null)
     {
@@ -23,7 +33,7 @@ public sealed class CompressDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(560, 360);
+        ClientSize = new Size(560, 400);
 
         _files = new ListBox { Left = 12, Top = 12, Width = 440, Height = 160 };
         if (initialFiles is not null)
@@ -105,7 +115,19 @@ public sealed class CompressDialog : Form
         _level = new NumericUpDown { Left = 390, Top = 240, Width = 50, Minimum = 0, Maximum = 9, Value = 5 };
 
         Controls.Add(new Label { Left = 12, Top = 276, Width = 50, Text = "암호" });
-        _password = new TextBox { Left = 70, Top = 272, Width = 280, UseSystemPasswordChar = true };
+        _password = new TextBox { Left = 70, Top = 272, Width = 200, UseSystemPasswordChar = true };
+
+        _sfx = new CheckBox { Left = 290, Top = 274, Width = 100, Text = "SFX(.exe)" };
+        Controls.Add(new Label { Left = 400, Top = 276, Width = 40, Text = "분할" });
+        _split = new ComboBox
+        {
+            Left = 440,
+            Top = 272,
+            Width = 100,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+        };
+        _split.Items.AddRange(["없음", "25MB", "100MB", "700MB"]);
+        _split.SelectedIndex = 0;
 
         profile.SelectedIndexChanged += (_, _) =>
         {
@@ -114,20 +136,23 @@ public sealed class CompressDialog : Form
                 case 1: // max 7z
                     _format.SelectedIndex = 1;
                     _level.Value = 9;
+                    _split.SelectedIndex = 0;
                     break;
                 case 2: // mail zip
                     _format.SelectedIndex = 0;
                     _level.Value = 5;
+                    _split.SelectedIndex = 1;
                     break;
                 default:
                     _format.SelectedIndex = 0;
                     _level.Value = 5;
+                    _split.SelectedIndex = 0;
                     break;
             }
         };
         Controls.Add(profile);
 
-        var ok = new Button { Text = "압축 시작", Left = 360, Top = 310, Width = 100, DialogResult = DialogResult.None };
+        var ok = new Button { Text = "압축 시작", Left = 360, Top = 350, Width = 100, DialogResult = DialogResult.None };
         ok.Click += (_, _) =>
         {
             if (_files.Items.Count == 0)
@@ -143,7 +168,7 @@ public sealed class CompressDialog : Form
             DialogResult = DialogResult.OK;
             Close();
         };
-        var cancel = new Button { Text = "취소", Left = 470, Top = 310, Width = 70, DialogResult = DialogResult.Cancel };
+        var cancel = new Button { Text = "취소", Left = 470, Top = 350, Width = 70, DialogResult = DialogResult.Cancel };
         CancelButton = cancel;
 
         Controls.Add(_files);
@@ -154,6 +179,8 @@ public sealed class CompressDialog : Form
         Controls.Add(_format);
         Controls.Add(_level);
         Controls.Add(_password);
+        Controls.Add(_sfx);
+        Controls.Add(_split);
         Controls.Add(ok);
         Controls.Add(cancel);
     }

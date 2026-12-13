@@ -31,13 +31,19 @@ public sealed class MainForm : Form
         var toolbar = new ToolStrip();
         toolbar.Items.Add(Button("열기", OpenArchiveClicked));
         toolbar.Items.Add(Button("풀기", ExtractClicked));
+        toolbar.Items.Add(Button("일괄 풀기", BatchExtractClicked));
         toolbar.Items.Add(Button("새로 압축", CompressClicked));
+        toolbar.Items.Add(Button("추가", AddFilesClicked));
+        toolbar.Items.Add(Button("삭제", DeleteEntriesClicked));
         toolbar.Items.Add(Button("테스트", TestClicked));
         toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(Button("파일 암호화", EncryptClicked));
         toolbar.Items.Add(Button("파일 복호화", DecryptClicked));
         toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(Button("설정", SettingsClicked));
+
+        KeyPreview = true;
+        KeyDown += MainForm_KeyDown;
 
         _list = new ListView
         {
@@ -55,8 +61,19 @@ public sealed class MainForm : Form
         var listMenu = new ContextMenuStrip();
         var hashItem = new ToolStripMenuItem("선택 항목 SHA-256 (임시 추출)");
         hashItem.Click += async (_, _) => await HashSelectedAsync();
+        var previewItem = new ToolStripMenuItem("이미지 미리보기");
+        previewItem.Click += async (_, _) => await PreviewSelectedAsync();
+        var infoItem = new ToolStripMenuItem("포맷 지원 안내");
+        infoItem.Click += (_, _) =>
+        {
+            if (_archivePath is null) return;
+            MessageBox.Show(this, FormatCapabilities.Describe(_archivePath), "Rucha Zip");
+        };
         listMenu.Items.Add(hashItem);
+        listMenu.Items.Add(previewItem);
+        listMenu.Items.Add(infoItem);
         _list.ContextMenuStrip = listMenu;
+        _list.DoubleClick += async (_, _) => await PreviewSelectedAsync();
 
         _statusText = new ToolStripStatusLabel("준비");
         _status = new StatusStrip();
@@ -86,6 +103,9 @@ public sealed class MainForm : Form
 
         Load += async (_, _) =>
         {
+            TempCleaner.CleanupOlderThan(TimeSpan.FromDays(1));
+            ThemeService.Apply(this, _settings.DarkMode);
+
             if (launchMode == "--encrypt" && launchPaths is { Count: > 0 })
             {
                 await EncryptPathsAsync(launchPaths.ToArray());
@@ -107,7 +127,9 @@ public sealed class MainForm : Form
             if (openPath.EndsWith(".renc", StringComparison.OrdinalIgnoreCase) || RencFile.IsRenc(openPath))
                 await DecryptPathsAsync([openPath]);
             else if (openPath.EndsWith(".ezc", StringComparison.OrdinalIgnoreCase))
-                MessageBox.Show(this, "EasyCrypt .ezc 복호화는 포맷 스파이크(Phase 9a) 후 지원합니다.", "Rucha Zip");
+                MessageBox.Show(this,
+                    "EasyCrypt .ezc 복호화는 아직 미구현입니다.\n\n" + EzcProbe.Describe(openPath),
+                    "Rucha Zip");
             else
                 await OpenArchiveAsync(openPath);
         };
@@ -162,7 +184,7 @@ public sealed class MainForm : Form
             BindEntries(entries);
             Text = $"Rucha Zip — {Path.GetFileName(path)}";
             RememberRecent(path);
-            _statusText.Text = $"{entries.Count} 항목";
+            _statusText.Text = $"{entries.Count} 항목 · {FormatCapabilities.Describe(path)}";
         }
         catch (Exception ex)
         {
@@ -244,7 +266,9 @@ public sealed class MainForm : Form
             {
                 DestinationDirectory = dest,
                 Password = password,
-                Overwrite = OverwritePolicy.Overwrite,
+                Overwrite = _settings.DefaultOverwrite == OverwritePolicy.Ask
+                    ? OverwritePolicy.Overwrite
+                    : _settings.DefaultOverwrite,
                 Paths = selected.Count > 0 ? selected : null,
             }, ct);
         });
@@ -281,6 +305,8 @@ public sealed class MainForm : Form
                 Format = dlg.Format,
                 Level = dlg.Level,
                 Password = dlg.Password,
+                CreateSfx = dlg.CreateSfx,
+                VolumeSize = dlg.VolumeSize,
             }, ct);
         });
 
@@ -290,7 +316,85 @@ public sealed class MainForm : Form
         _settings.LastCompressDirectory = Path.GetDirectoryName(dlg.ArchivePath);
         SettingsStore.Save(_settings);
         _statusText.Text = "압축 완료";
-        await OpenArchiveAsync(dlg.ArchivePath);
+        var openTarget = dlg.CreateSfx
+            ? Path.ChangeExtension(dlg.ArchivePath, ".exe")
+            : dlg.ArchivePath;
+        if (File.Exists(openTarget) && !dlg.CreateSfx)
+            await OpenArchiveAsync(openTarget);
+        else
+            MessageBox.Show(this, $"생성됨:\n{openTarget}", "Rucha Zip");
+    }
+
+    private void BatchExtractClicked(object? sender, EventArgs e)
+    {
+        using var dlg = new BatchExtractForm();
+        ThemeService.Apply(dlg, _settings.DarkMode);
+        dlg.ShowDialog(this);
+    }
+
+    private async void AddFilesClicked(object? sender, EventArgs e)
+    {
+        if (_archivePath is null)
+        {
+            MessageBox.Show(this, "먼저 압축 파일을 여세요.", "Rucha Zip");
+            return;
+        }
+        if (!FormatCapabilities.SupportsModify(_archivePath))
+        {
+            MessageBox.Show(this, FormatCapabilities.Describe(_archivePath) + "\n\nZIP/7Z만 추가할 수 있습니다.", "Rucha Zip");
+            return;
+        }
+
+        using var ofd = new OpenFileDialog { Multiselect = true };
+        if (ofd.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        var archive = _archivePath;
+        using var progress = new ProgressForm("파일 추가");
+        progress.Owner = this;
+        await progress.RunAsync(async ct =>
+        {
+            progress.SetStatus(Path.GetFileName(archive));
+            await _engine.AddAsync(archive, ofd.FileNames, ct: ct);
+        });
+        if (progress.DialogResult == DialogResult.OK)
+            await OpenArchiveAsync(archive);
+    }
+
+    private async void DeleteEntriesClicked(object? sender, EventArgs e)
+    {
+        if (_archivePath is null)
+        {
+            MessageBox.Show(this, "먼저 압축 파일을 여세요.", "Rucha Zip");
+            return;
+        }
+        if (!FormatCapabilities.SupportsModify(_archivePath))
+        {
+            MessageBox.Show(this, "ZIP/7Z만 삭제할 수 있습니다.", "Rucha Zip");
+            return;
+        }
+        if (_list.SelectedItems.Count == 0)
+        {
+            MessageBox.Show(this, "삭제할 항목을 선택하세요.", "Rucha Zip");
+            return;
+        }
+
+        var paths = _list.SelectedItems.Cast<ListViewItem>()
+            .Select(i => ((ArchiveEntry)i.Tag!).Path)
+            .ToList();
+        if (MessageBox.Show(this, $"{paths.Count}개 항목을 삭제할까요?", "Rucha Zip",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            return;
+
+        var archive = _archivePath;
+        using var progress = new ProgressForm("항목 삭제");
+        progress.Owner = this;
+        await progress.RunAsync(async ct =>
+        {
+            await _engine.DeleteAsync(archive, paths, ct: ct);
+        });
+        if (progress.DialogResult == DialogResult.OK)
+            await OpenArchiveAsync(archive);
     }
 
     private async void TestClicked(object? sender, EventArgs e)
@@ -318,9 +422,28 @@ public sealed class MainForm : Form
     private void SettingsClicked(object? sender, EventArgs e)
     {
         using var dlg = new SettingsForm(_settings);
+        ThemeService.Apply(dlg, _settings.DarkMode);
         if (dlg.ShowDialog(this) == DialogResult.OK)
+        {
             SettingsStore.Save(_settings);
+            ThemeService.Apply(this, _settings.DarkMode);
+        }
     }
+
+    private void MainForm_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Control && e.KeyCode == Keys.O) { OpenArchiveClicked(sender, e); e.Handled = true; }
+        else if (e.Control && e.KeyCode == Keys.E) { _ = ExtractClickedSafe(); e.Handled = true; }
+        else if (e.Control && e.KeyCode == Keys.N) { _ = CompressClickedSafe(); e.Handled = true; }
+        else if (e.Control && e.KeyCode == Keys.T) { _ = TestClickedSafe(); e.Handled = true; }
+        else if (e.KeyCode == Keys.F5) { SettingsClicked(sender, e); e.Handled = true; }
+        else if (e.KeyCode == Keys.Delete) { _ = DeleteEntriesClickedSafe(); e.Handled = true; }
+    }
+
+    private async Task ExtractClickedSafe() { ExtractClicked(null, EventArgs.Empty); await Task.CompletedTask; }
+    private async Task CompressClickedSafe() { await CompressPathsAsync(null); }
+    private async Task TestClickedSafe() { TestClicked(null, EventArgs.Empty); await Task.CompletedTask; }
+    private async Task DeleteEntriesClickedSafe() { DeleteEntriesClicked(null, EventArgs.Empty); await Task.CompletedTask; }
 
     private async void EncryptClicked(object? sender, EventArgs e)
     {
@@ -401,8 +524,7 @@ public sealed class MainForm : Form
         if (entry.IsDirectory)
             return;
 
-        var temp = Path.Combine(Path.GetTempPath(), "rucha-hash", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(temp);
+        var temp = TempCleaner.CreateJobDir("hash");
         try
         {
             await _engine.ExtractAsync(_archivePath, new ExtractOptions
@@ -417,6 +539,62 @@ public sealed class MainForm : Form
             await using var fs = File.OpenRead(file);
             var hash = Convert.ToHexString(await SHA256.HashDataAsync(fs));
             MessageBox.Show(this, $"{entry.Path}\nSHA-256:\n{hash}", "Rucha Zip");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Rucha Zip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            try { Directory.Delete(temp, true); } catch { }
+        }
+    }
+
+    private async Task PreviewSelectedAsync()
+    {
+        if (_archivePath is null || _list.SelectedItems.Count == 0)
+            return;
+        var entry = (ArchiveEntry)_list.SelectedItems[0].Tag!;
+        if (entry.IsDirectory)
+            return;
+
+        var ext = Path.GetExtension(entry.Path).ToLowerInvariant();
+        if (ext is not (".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp"))
+        {
+            MessageBox.Show(this, "이미지 미리보기는 png/jpg/gif/bmp/webp만 지원합니다.", "Rucha Zip");
+            return;
+        }
+
+        var temp = TempCleaner.CreateJobDir("preview");
+        try
+        {
+            await _engine.ExtractAsync(_archivePath, new ExtractOptions
+            {
+                DestinationDirectory = temp,
+                Overwrite = OverwritePolicy.Overwrite,
+                Paths = [entry.Path],
+            });
+            var file = Directory.GetFiles(temp, "*", SearchOption.AllDirectories).FirstOrDefault();
+            if (file is null)
+                return;
+
+            using var form = new Form
+            {
+                Text = entry.Path,
+                Width = 800,
+                Height = 600,
+                StartPosition = FormStartPosition.CenterParent,
+            };
+            var pic = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Image = Image.FromFile(file),
+            };
+            form.Controls.Add(pic);
+            ThemeService.Apply(form, _settings.DarkMode);
+            form.ShowDialog(this);
+            pic.Image?.Dispose();
         }
         catch (Exception ex)
         {
