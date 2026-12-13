@@ -11,13 +11,14 @@ public sealed class SettingsForm : Form
     private readonly CheckBox _dark;
     private readonly ComboBox _rename;
     private readonly ComboBox _overwrite;
+    private readonly TextBox _presets;
 
     public SettingsForm(AppSettings settings)
     {
         _settings = settings;
         Text = "환경 설정";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(720, 520);
+        ClientSize = new Size(720, 560);
         MinimizeBox = false;
         MaximizeBox = false;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -41,6 +42,7 @@ public sealed class SettingsForm : Form
         _dark = (CheckBox)tabs.TabPages[0].Controls.Find("darkMode", true)[0];
         _rename = (ComboBox)tabs.TabPages[0].Controls.Find("renameStyle", true)[0];
         _overwrite = (ComboBox)tabs.TabPages[0].Controls.Find("overwrite", true)[0];
+        _presets = (TextBox)tabs.TabPages[0].Controls.Find("presets", true)[0];
     }
 
     private TabPage BuildGeneralPage()
@@ -94,14 +96,33 @@ public sealed class SettingsForm : Form
             _ => 0,
         };
 
-        var clean = new Button { Left = 16, Top = 170, Width = 200, Text = "임시 폴더 청소" };
+        page.Controls.Add(new Label
+        {
+            Left = 16,
+            Top = 160,
+            Width = 480,
+            Text = "풀기 프리셋 폴더 (한 줄에 하나)",
+        });
+        var presets = new TextBox
+        {
+            Name = "presets",
+            Left = 16,
+            Top = 184,
+            Width = 480,
+            Height = 72,
+            Multiline = true,
+            ScrollBars = ScrollBars.Vertical,
+            Text = string.Join(Environment.NewLine, _settings.ExtractPresets),
+        };
+
+        var clean = new Button { Left = 16, Top = 270, Width = 200, Text = "임시 폴더 청소" };
         clean.Click += (_, _) =>
         {
             TempCleaner.CleanupOlderThan(TimeSpan.FromHours(1));
             MessageBox.Show(this, "1시간 이상 된 임시 폴더를 정리했습니다.", "Rucha Zip");
         };
 
-        var update = new Button { Left = 230, Top = 170, Width = 220, Text = "업데이트 확인 (수동)" };
+        var update = new Button { Left = 230, Top = 270, Width = 220, Text = "업데이트 확인 (수동)" };
         update.Click += async (_, _) =>
         {
             try
@@ -121,6 +142,7 @@ public sealed class SettingsForm : Form
         page.Controls.Add(dark);
         page.Controls.Add(rename);
         page.Controls.Add(overwrite);
+        page.Controls.Add(presets);
         page.Controls.Add(clean);
         page.Controls.Add(update);
         return page;
@@ -216,6 +238,14 @@ public sealed class SettingsForm : Form
                 "연결·탐색기 메뉴를 등록했습니다.\nWindows 10/11에서는 'Windows 기본 프로그램 설정'에서 Rucha를 기본으로 지정해야 할 수 있습니다.",
                 "Rucha Zip");
         };
+        var repair = new Button { Left = 550, Top = 196, Width = 140, Text = "연결 복구" };
+        repair.Click += (_, _) =>
+        {
+            ApplyToSettings();
+            AssociationService.Repair(_settings.AssociatedExtensions, Application.ExecutablePath);
+            SettingsStore.Save(_settings);
+            MessageBox.Show(this, "선택 확장자·탐색기 메뉴를 다시 등록했습니다.", "Rucha Zip");
+        };
 
         page.Controls.Add(title);
         page.Controls.Add(winLink);
@@ -224,6 +254,7 @@ public sealed class SettingsForm : Form
         page.Controls.Add(all);
         page.Controls.Add(none);
         page.Controls.Add(apply);
+        page.Controls.Add(repair);
         return page;
     }
 
@@ -243,5 +274,10 @@ public sealed class SettingsForm : Form
             .Where(kv => kv.Value.Checked)
             .Select(kv => kv.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _settings.ExtractPresets = _presets.Text
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 }

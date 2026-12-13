@@ -1,0 +1,29 @@
+{
+  "version": "0.1.0",
+  "description": "Lightweight ad-free Windows archive manager (Bandizip-inspired)",
+  "homepage": "https://github.com/bossxor/RUCHA_Zip",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/bossxor/RUCHA_Zip/releases/download/v0.1.0/RuchaZip-win-x64.zip",
+      "hash": "TODO_REPLACE_AFTER_RELEASE"
+    }
+  },
+  "bin": "Rucha.exe",
+  "shortcuts": [
+    [
+      "Rucha.exe",
+      "Rucha Zip"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/bossxor/RUCHA_Zip"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/bossxor/RUCHA_Zip/releases/download/v$version/RuchaZip-win-x64.zip"
+      }
+    }
+  }
+}

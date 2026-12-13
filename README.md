@@ -10,29 +10,31 @@ dotnet run --project src/Rucha.App/Rucha.App.csproj
 dotnet test Rucha.sln
 ```
 
+Portable zip:
+
+```powershell
+pwsh scripts/publish-zip.ps1
+```
+
 ## Shipped
 
 - Open / list / extract / compress (ZIP, 7Z) / test / add / delete
-- SFX (`.exe`), split volumes (25/100/700MB), compress profiles
-- Batch extract queue
-- Settings: associations grid, Windows default-apps link, dark mode, overwrite/rename prefs, temp clean, manual update check
-- Thin Explorer verbs (HKCU)
+- SFX (`.exe`), split volumes, compress profiles
+- Batch extract queue; extract presets; 여기에 풀기 / 알아서 풀기 (`--extract-here` / `--extract-smart`)
+- Settings: associations + **연결 복구**, Windows default-apps link, dark mode, overwrite/rename, temp clean, update check
+- Explorer verbs (HKCU max — no in-proc COM DLL)
 - `.renc` AES-256-GCM encrypt/decrypt
-- Image preview, SHA-256 peek, exe warn, zip-slip guard, format capability hints
+- EasyCrypt 2.x `.ezc` decrypt (CryptoAPI AES-256 / SHA-512; write stays `.renc`)
+- Image preview, SHA-256 peek, exe warn, zip-slip guard
+- ALZ/EGG: clear unsupported message (stock 7-Zip)
 - Hotkeys: Ctrl+O/E/N/T, Del, F5
-
-## Not done yet
-
-- EasyCrypt `.ezc` decrypt (needs known-password sample — probe dumps header)
-- Full COM shell DLL
-- alz/egg dedicated backend if 7z fails
-- winget/scoop package
+- Packaging skeletons: `packaging/scoop`, `packaging/winget` (fill hash after release)
 
 ## Docs
 
 - [Design](docs/superpowers/specs/2026-05-13-rucha-zip-design.md)
 - [`.renc` format](docs/crypto/renc-format.md)
-- [`.ezc` spike](docs/crypto/ezc-spike-notes.md)
+- [`.ezc` notes](docs/crypto/ezc-spike-notes.md)
 
 ## License
 

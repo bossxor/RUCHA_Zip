@@ -28,14 +28,42 @@ public static class AssociationService
             }
 
             using var extKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\.{bare}");
-            // Do not forcibly steal UserChoice; set OpenWithProgids so Rucha appears.
             using var openWith = extKey.CreateSubKey("OpenWithProgids");
-            openWith.SetValue(progId, new byte[0], RegistryValueKind.None);
+            openWith.SetValue(progId, Array.Empty<byte>(), RegistryValueKind.None);
 
-            // Soft default for HKCU when no stronger association exists
             var current = extKey.GetValue("") as string;
             if (string.IsNullOrEmpty(current))
                 extKey.SetValue("", progId);
         }
+    }
+
+    /// <summary>
+    /// Re-apply selected associations + shell verbs. Clears stale ProgIDs for unchecked extensions.
+    /// </summary>
+    public static void Repair(IEnumerable<string> selectedExtensions, string exePath)
+    {
+        exePath = Path.GetFullPath(exePath);
+        var selected = selectedExtensions
+            .Select(e => e.TrimStart('.').ToLowerInvariant())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in FileAssociationCatalog.All)
+        {
+            var bare = item.Extension.TrimStart('.').ToLowerInvariant();
+            var progId = ProgIdPrefix + bare;
+            if (!selected.Contains(bare))
+            {
+                Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{progId}", throwOnMissingSubKey: false);
+                using var extKey = Registry.CurrentUser.OpenSubKey($@"Software\Classes\.{bare}", writable: true);
+                if (extKey is null) continue;
+                using var openWith = extKey.OpenSubKey("OpenWithProgids", writable: true);
+                openWith?.DeleteValue(progId, throwOnMissingValue: false);
+                if (string.Equals(extKey.GetValue("") as string, progId, StringComparison.OrdinalIgnoreCase))
+                    extKey.DeleteValue("", throwOnMissingValue: false);
+            }
+        }
+
+        Apply(selected, exePath);
+        ShellMenuService.Register(exePath);
     }
 }

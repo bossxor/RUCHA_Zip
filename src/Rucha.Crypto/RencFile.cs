@@ -26,7 +26,12 @@ public static class RencFile
         await File.WriteAllBytesAsync(outputPath, blob, ct);
     }
 
-    public static async Task<string> DecryptFileAsync(string inputPath, string outputDirectory, string password, CancellationToken ct = default)
+    public static async Task<string> DecryptFileAsync(
+        string inputPath,
+        string outputDirectory,
+        string password,
+        CancellationToken ct = default,
+        Func<string, string>? resolveCollision = null)
     {
         var blob = await File.ReadAllBytesAsync(inputPath, ct);
         var (name, plain) = Decrypt(blob, password);
@@ -35,6 +40,8 @@ public static class RencFile
         if (string.IsNullOrWhiteSpace(safeName))
             safeName = "decrypted.bin";
         var outPath = Path.Combine(outputDirectory, safeName);
+        if (File.Exists(outPath) && resolveCollision is not null)
+            outPath = resolveCollision(outPath);
         await File.WriteAllBytesAsync(outPath, plain, ct);
         return outPath;
     }

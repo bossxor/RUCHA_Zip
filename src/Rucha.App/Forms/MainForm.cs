@@ -109,16 +109,36 @@ public sealed class MainForm : Form
             if (launchMode == "--encrypt" && launchPaths is { Count: > 0 })
             {
                 await EncryptPathsAsync(launchPaths.ToArray());
+                Close();
                 return;
             }
             if (launchMode == "--compress" && launchPaths is { Count: > 0 })
             {
                 await CompressPathsAsync(launchPaths.ToArray());
+                Close();
                 return;
             }
             if (launchMode == "--decrypt" && launchPaths is { Count: > 0 })
             {
                 await DecryptPathsAsync(launchPaths.ToArray());
+                Close();
+                return;
+            }
+            if ((launchMode is "--extract-here" or "--extract-smart")
+                && launchPaths is { Count: > 0 })
+            {
+                foreach (var path in launchPaths)
+                {
+                    if (Directory.Exists(path))
+                    {
+                        MessageBox.Show(this, "폴더에는 압축 풀기를 적용할 수 없습니다. 압축 파일을 선택하세요.", "Rucha Zip");
+                        continue;
+                    }
+                    if (!File.Exists(path))
+                        continue;
+                    await QuickExtractAsync(path, smart: launchMode == "--extract-smart");
+                }
+                Close();
                 return;
             }
 
@@ -126,10 +146,8 @@ public sealed class MainForm : Form
                 return;
             if (openPath.EndsWith(".renc", StringComparison.OrdinalIgnoreCase) || RencFile.IsRenc(openPath))
                 await DecryptPathsAsync([openPath]);
-            else if (openPath.EndsWith(".ezc", StringComparison.OrdinalIgnoreCase))
-                MessageBox.Show(this,
-                    "EasyCrypt .ezc 복호화는 아직 미구현입니다.\n\n" + EzcProbe.Describe(openPath),
-                    "Rucha Zip");
+            else if (openPath.EndsWith(".ezc", StringComparison.OrdinalIgnoreCase) || EzcFile.IsEzc(openPath))
+                await DecryptPathsAsync([openPath]);
             else
                 await OpenArchiveAsync(openPath);
         };
@@ -161,6 +179,18 @@ public sealed class MainForm : Form
 
     private async Task OpenArchiveAsync(string path)
     {
+        if (FormatCapabilities.IsUnsupportedLegacy(path))
+        {
+            MessageBox.Show(this,
+                FormatCapabilities.Describe(path) +
+                "\n\nALZ/EGG는 기본 번들 7-Zip에 없습니다. ZIP/7Z로 다시 압축하세요.",
+                "Rucha Zip",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            _statusText.Text = "미지원 포맷";
+            return;
+        }
+
         try
         {
             _statusText.Text = "여는 중…";
@@ -197,6 +227,74 @@ public sealed class MainForm : Form
         }
     }
 
+    private async Task QuickExtractAsync(string archivePath, bool smart)
+    {
+        if (FormatCapabilities.IsUnsupportedLegacy(archivePath))
+        {
+            MessageBox.Show(this, FormatCapabilities.Describe(archivePath), "Rucha Zip");
+            return;
+        }
+
+        var parent = Path.GetDirectoryName(archivePath) ?? Environment.CurrentDirectory;
+        var dest = parent;
+        if (smart)
+        {
+            try
+            {
+                var entries = await _engine.ListAsync(archivePath);
+                if (!HasSingleRootFolder(entries))
+                    dest = Path.Combine(parent, Path.GetFileNameWithoutExtension(archivePath));
+            }
+            catch
+            {
+                dest = Path.Combine(parent, Path.GetFileNameWithoutExtension(archivePath));
+            }
+        }
+
+        Directory.CreateDirectory(dest);
+        using var progress = new ProgressForm(smart ? "알아서 풀기" : "여기에 풀기");
+        progress.Owner = this;
+        await progress.RunAsync(async ct =>
+        {
+            progress.SetStatus(Path.GetFileName(archivePath));
+            await _engine.ExtractAsync(archivePath, new ExtractOptions
+            {
+                DestinationDirectory = dest,
+                Overwrite = _settings.DefaultOverwrite == OverwritePolicy.Ask
+                    ? OverwritePolicy.Overwrite
+                    : _settings.DefaultOverwrite,
+            }, ct);
+        });
+
+        if (progress.DialogResult == DialogResult.OK && _settings.OpenFolderAfterExtract)
+            Process.Start(new ProcessStartInfo { FileName = dest, UseShellExecute = true });
+    }
+
+    private static bool HasSingleRootFolder(IReadOnlyList<ArchiveEntry> entries)
+    {
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in entries)
+        {
+            var norm = e.Path.Replace('\\', '/').Trim('/');
+            if (string.IsNullOrEmpty(norm))
+                continue;
+            var slash = norm.IndexOf('/');
+            roots.Add(slash < 0 ? norm : norm[..slash]);
+            if (roots.Count > 1)
+                return false;
+        }
+
+        if (roots.Count != 1)
+            return false;
+        var only = roots.First();
+        return entries.Any(e =>
+        {
+            var norm = e.Path.Replace('\\', '/').Trim('/');
+            return e.IsDirectory && string.Equals(norm, only, StringComparison.OrdinalIgnoreCase)
+                   || norm.StartsWith(only + "/", StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
     private void BindEntries(IReadOnlyList<ArchiveEntry> entries)
     {
         _list.BeginUpdate();
@@ -222,7 +320,11 @@ public sealed class MainForm : Form
             return;
         }
 
-        using var dlg = new ExtractDialog(_archivePath, _settings.LastExtractDirectory, _settings.OpenFolderAfterExtract);
+        using var dlg = new ExtractDialog(
+            _archivePath,
+            _settings.LastExtractDirectory,
+            _settings.OpenFolderAfterExtract,
+            _settings.ExtractPresets);
         if (dlg.ShowDialog(this) != DialogResult.OK)
             return;
 
@@ -459,7 +561,7 @@ public sealed class MainForm : Form
         {
             Multiselect = true,
             Title = "복호화할 파일",
-            Filter = "Rucha encrypted|*.renc|All|*.*",
+            Filter = "Encrypted|*.renc;*.ezc|Rucha|*.renc|EasyCrypt|*.ezc|All|*.*",
         };
         if (ofd.ShowDialog(this) != DialogResult.OK)
             return;
@@ -504,9 +606,26 @@ public sealed class MainForm : Form
             {
                 ct.ThrowIfCancellationRequested();
                 progress.SetStatus(Path.GetFileName(path));
-                if (path.EndsWith(".ezc", StringComparison.OrdinalIgnoreCase))
-                    throw new NotSupportedException(".ezc 복호화는 아직 미구현입니다. Phase 9a 스파이크 필요.");
-                await RencFile.DecryptFileAsync(path, fbd.SelectedPath, password, ct);
+                string outFile;
+                if (path.EndsWith(".ezc", StringComparison.OrdinalIgnoreCase) || EzcFile.IsEzc(path))
+                {
+                    outFile = await EzcFile.DecryptFileAsync(
+                        path,
+                        fbd.SelectedPath,
+                        password,
+                        ct,
+                        p => FileNameHelper.UniquePath(p, _settings.RenameStyle));
+                }
+                else
+                {
+                    outFile = await RencFile.DecryptFileAsync(
+                        path,
+                        fbd.SelectedPath,
+                        password,
+                        ct,
+                        p => FileNameHelper.UniquePath(p, _settings.RenameStyle));
+                }
+                _ = outFile;
             }
         });
         if (progress.DialogResult == DialogResult.OK)

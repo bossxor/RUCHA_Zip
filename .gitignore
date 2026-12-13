@@ -6,6 +6,14 @@ obj/
 *.dll
 *.exe
 !native/7z/**
+artifacts/
+tools/easycrypt/install/
+tools/easycrypt/extracted/
+tools/easycrypt/msi/
+tools/easycrypt/samples/*.ezc
+tools/easycrypt/*.msi
+tools/easycrypt/setup.exe
+tools/EasyCrypt_*.zip
 
 .DS_Store
 Thumbs.db

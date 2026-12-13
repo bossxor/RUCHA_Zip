@@ -14,7 +14,8 @@ static class Program
         for (var i = 0; i < args.Length; i++)
         {
             var a = args[i];
-            if (a is "--encrypt" or "--compress" or "--decrypt")
+            if (a is "--encrypt" or "--compress" or "--decrypt"
+                or "--extract-here" or "--extract-smart")
             {
                 mode = a;
                 continue;

@@ -6,30 +6,51 @@ public sealed class ExtractDialog : Form
     private readonly CheckBox _namedFolder;
     private readonly CheckBox _openAfter;
     private readonly TextBox _password;
+    private readonly ComboBox _preset;
 
     public string DestinationDirectory => _folder.Text.Trim();
     public bool CreateNamedFolder => _namedFolder.Checked;
     public bool OpenAfter => _openAfter.Checked;
     public string? Password => string.IsNullOrWhiteSpace(_password.Text) ? null : _password.Text;
 
-    public ExtractDialog(string archivePath, string? initialFolder, bool openAfterDefault)
+    public ExtractDialog(
+        string archivePath,
+        string? initialFolder,
+        bool openAfterDefault,
+        IReadOnlyList<string>? presets = null)
     {
         Text = "압축 풀기";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(520, 220);
+        ClientSize = new Size(520, 260);
 
-        Controls.Add(new Label { Left = 12, Top = 16, Width = 100, Text = "대상 폴더" });
+        Controls.Add(new Label { Left = 12, Top = 12, Width = 100, Text = "프리셋" });
+        _preset = new ComboBox
+        {
+            Left = 70,
+            Top = 8,
+            Width = 420,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+        };
+        _preset.Items.Add("(직접 선택)");
+        if (presets is not null)
+        {
+            foreach (var p in presets.Where(Directory.Exists))
+                _preset.Items.Add(p);
+        }
+        _preset.SelectedIndex = 0;
+
+        Controls.Add(new Label { Left = 12, Top = 44, Width = 100, Text = "대상 폴더" });
         _folder = new TextBox
         {
             Left = 12,
-            Top = 40,
+            Top = 68,
             Width = 400,
             Text = initialFolder ?? Path.GetDirectoryName(archivePath) ?? "",
         };
-        var browse = new Button { Left = 420, Top = 38, Width = 80, Text = "..." };
+        var browse = new Button { Left = 420, Top = 66, Width = 80, Text = "..." };
         browse.Click += (_, _) =>
         {
             using var d = new FolderBrowserDialog { SelectedPath = _folder.Text };
@@ -37,10 +58,16 @@ public sealed class ExtractDialog : Form
                 _folder.Text = d.SelectedPath;
         };
 
+        _preset.SelectedIndexChanged += (_, _) =>
+        {
+            if (_preset.SelectedIndex > 0 && _preset.SelectedItem is string presetPath)
+                _folder.Text = presetPath;
+        };
+
         _namedFolder = new CheckBox
         {
             Left = 12,
-            Top = 78,
+            Top = 106,
             Width = 480,
             Text = "대상 폴더 아래 압축 파일명 폴더에 풀기",
             Checked = true,
@@ -48,26 +75,27 @@ public sealed class ExtractDialog : Form
         _openAfter = new CheckBox
         {
             Left = 12,
-            Top = 104,
+            Top = 132,
             Width = 480,
             Text = "완료 후 폴더 열기",
             Checked = openAfterDefault,
         };
 
-        Controls.Add(new Label { Left = 12, Top = 136, Width = 60, Text = "암호" });
+        Controls.Add(new Label { Left = 12, Top = 164, Width = 60, Text = "암호" });
         _password = new TextBox
         {
             Left = 70,
-            Top = 132,
+            Top = 160,
             Width = 420,
             UseSystemPasswordChar = true,
         };
 
-        var ok = new Button { Text = "풀기", Left = 320, Top = 175, Width = 90, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "취소", Left = 420, Top = 175, Width = 80, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = "풀기", Left = 320, Top = 210, Width = 90, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "취소", Left = 420, Top = 210, Width = 80, DialogResult = DialogResult.Cancel };
         AcceptButton = ok;
         CancelButton = cancel;
 
+        Controls.Add(_preset);
         Controls.Add(_folder);
         Controls.Add(browse);
         Controls.Add(_namedFolder);
