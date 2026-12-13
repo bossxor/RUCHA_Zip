@@ -184,17 +184,40 @@ public sealed class SevenZipCliEngine : IArchiveEngine
         if (!proc.Start())
             throw new InvalidOperationException("Failed to start 7z.");
 
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
-        var stderrTask = proc.StandardError.ReadToEndAsync(ct);
-        await proc.WaitForExitAsync(ct);
-        var stdout = await stdoutTask;
-        var stderr = await stderrTask;
+        ProcessControl.Current = proc;
+        try
+        {
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
+            var stderrTask = proc.StandardError.ReadToEndAsync(ct);
+            try
+            {
+                await proc.WaitForExitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    if (!proc.HasExited)
+                        proc.Kill(entireProcessTree: true);
+                }
+                catch { /* ignore */ }
+                throw;
+            }
 
-        if (proc.ExitCode != 0)
-            throw new InvalidOperationException(
-                $"7z failed (exit {proc.ExitCode}): {stderr}\n{stdout}");
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
 
-        return stdout;
+            if (proc.ExitCode != 0)
+                throw new InvalidOperationException(
+                    $"7z failed (exit {proc.ExitCode}): {stderr}\n{stdout}");
+
+            return stdout;
+        }
+        finally
+        {
+            if (ReferenceEquals(ProcessControl.Current, proc))
+                ProcessControl.Current = null;
+        }
     }
 
     internal static List<ArchiveEntry> ParseTechnicalList(string output)

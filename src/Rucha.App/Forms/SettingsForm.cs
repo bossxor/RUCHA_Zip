@@ -14,6 +14,7 @@ public sealed class SettingsForm : Form
     private readonly TextBox _presets;
     private readonly CheckBox _koreanCp;
     private readonly CheckBox _deleteAfter;
+    private readonly CheckBox _tray;
 
     public SettingsForm(AppSettings settings)
     {
@@ -47,6 +48,7 @@ public sealed class SettingsForm : Form
         _presets = (TextBox)tabs.TabPages[0].Controls.Find("presets", true)[0];
         _koreanCp = (CheckBox)tabs.TabPages[0].Controls.Find("koreanCp", true)[0];
         _deleteAfter = (CheckBox)tabs.TabPages[0].Controls.Find("deleteAfter", true)[0];
+        _tray = (CheckBox)tabs.TabPages[0].Controls.Find("tray", true)[0];
     }
 
     private TabPage BuildGeneralPage()
@@ -118,11 +120,20 @@ public sealed class SettingsForm : Form
             Text = "풀기 성공 후 원본 삭제 (기본값)",
             Checked = _settings.DeleteArchiveAfterExtract,
         };
+        var tray = new CheckBox
+        {
+            Name = "tray",
+            Left = 16,
+            Top = 212,
+            Width = 480,
+            Text = "최소화 시 트레이로 (다시 시작 후 적용)",
+            Checked = _settings.MinimizeToTray,
+        };
 
         page.Controls.Add(new Label
         {
             Left = 16,
-            Top = 216,
+            Top = 244,
             Width = 480,
             Text = "풀기 프리셋 폴더 (한 줄에 하나)",
         });
@@ -130,7 +141,7 @@ public sealed class SettingsForm : Form
         {
             Name = "presets",
             Left = 16,
-            Top = 240,
+            Top = 268,
             Width = 480,
             Height = 72,
             Multiline = true,
@@ -138,14 +149,14 @@ public sealed class SettingsForm : Form
             Text = string.Join(Environment.NewLine, _settings.ExtractPresets),
         };
 
-        var clean = new Button { Left = 16, Top = 330, Width = 200, Text = "임시 폴더 청소" };
+        var clean = new Button { Left = 16, Top = 356, Width = 200, Text = "임시 폴더 청소" };
         clean.Click += (_, _) =>
         {
             TempCleaner.CleanupOlderThan(TimeSpan.FromHours(1));
             MessageBox.Show(this, "1시간 이상 된 임시 폴더를 정리했습니다.", "Rucha Zip");
         };
 
-        var update = new Button { Left = 230, Top = 330, Width = 220, Text = "업데이트 확인 (수동)" };
+        var update = new Button { Left = 230, Top = 356, Width = 220, Text = "업데이트 확인 (수동)" };
         update.Click += async (_, _) =>
         {
             try
@@ -161,7 +172,7 @@ public sealed class SettingsForm : Form
             }
         };
 
-        var portable = new Button { Left = 16, Top = 370, Width = 280, Text = "휴대용 모드 켜기 (portable.flag)" };
+        var portable = new Button { Left = 16, Top = 396, Width = 280, Text = "휴대용 모드 켜기 (portable.flag)" };
         portable.Click += (_, _) =>
         {
             var flag = Path.Combine(AppContext.BaseDirectory, "portable.flag");
@@ -177,6 +188,7 @@ public sealed class SettingsForm : Form
         page.Controls.Add(overwrite);
         page.Controls.Add(koreanCp);
         page.Controls.Add(deleteAfter);
+        page.Controls.Add(tray);
         page.Controls.Add(presets);
         page.Controls.Add(clean);
         page.Controls.Add(update);
@@ -301,6 +313,7 @@ public sealed class SettingsForm : Form
         _settings.RenameStyle = _rename.SelectedIndex;
         _settings.PreferKoreanZipCodePage = _koreanCp.Checked;
         _settings.DeleteArchiveAfterExtract = _deleteAfter.Checked;
+        _settings.MinimizeToTray = _tray.Checked;
         _settings.DefaultOverwrite = _overwrite.SelectedIndex switch
         {
             1 => OverwritePolicy.Overwrite,

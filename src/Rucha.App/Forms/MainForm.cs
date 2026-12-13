@@ -13,10 +13,17 @@ public sealed class MainForm : Form
     private readonly CompositeArchiveEngine _engine = new();
     private readonly AppSettings _settings;
     private readonly ListView _list;
+    private readonly TreeView _tree;
+    private readonly SplitContainer _split;
+    private readonly Panel _startPanel;
+    private readonly ListBox _startRecents;
     private readonly StatusStrip _status;
     private readonly ToolStripStatusLabel _statusText;
     private readonly ToolStripDropDownButton _recentsButton;
+    private readonly ToolStripComboBox _codePage;
+    private readonly NotifyIcon? _tray;
     private string? _archivePath;
+    private string? _currentFolder;
     private IReadOnlyList<ArchiveEntry> _entries = [];
 
     public MainForm(string? openPath = null, string? launchMode = null, IReadOnlyList<string>? launchPaths = null)
@@ -45,6 +52,13 @@ public sealed class MainForm : Form
         toolbar.Items.Add(Button("파일 암호화", EncryptClicked));
         toolbar.Items.Add(Button("파일 복호화", DecryptClicked));
         toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(new ToolStripLabel("코드페이지"));
+        _codePage = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
+        _codePage.Items.AddRange(["UTF-8", "CP949"]);
+        _codePage.SelectedIndex = _settings.PreferKoreanZipCodePage ? 1 : 0;
+        _codePage.SelectedIndexChanged += async (_, _) => await CodePageChangedAsync();
+        toolbar.Items.Add(_codePage);
+        toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(Button("설정", SettingsClicked));
         toolbar.Items.Add(Button("정보", (_, _) =>
         {
@@ -55,6 +69,18 @@ public sealed class MainForm : Form
 
         KeyPreview = true;
         KeyDown += MainForm_KeyDown;
+
+        _tree = new TreeView
+        {
+            Dock = DockStyle.Fill,
+            HideSelection = false,
+            ShowLines = true,
+        };
+        _tree.AfterSelect += (_, _) =>
+        {
+            _currentFolder = _tree.SelectedNode?.Tag as string;
+            BindEntries(_entries);
+        };
 
         _list = new ListView
         {
@@ -84,15 +110,72 @@ public sealed class MainForm : Form
         listMenu.Items.Add(previewItem);
         listMenu.Items.Add(infoItem);
         _list.ContextMenuStrip = listMenu;
-        _list.DoubleClick += async (_, _) => await PreviewSelectedAsync();
+        _list.DoubleClick += async (_, _) =>
+        {
+            if (_list.SelectedItems.Count == 1 && _list.SelectedItems[0].Tag is ArchiveEntry e && e.IsDirectory)
+            {
+                SelectTreeFolder(e.Path.TrimEnd('/'));
+                return;
+            }
+            await PreviewSelectedAsync();
+        };
+
+        _split = new SplitContainer
+        {
+            Dock = DockStyle.Fill,
+            SplitterDistance = 220,
+            Panel1MinSize = 120,
+        };
+        _split.Panel1.Controls.Add(_tree);
+        _split.Panel2.Controls.Add(_list);
+
+        _startRecents = new ListBox { Dock = DockStyle.Fill };
+        _startRecents.DoubleClick += async (_, _) =>
+        {
+            if (_startRecents.SelectedItem is string path && File.Exists(path))
+                await OpenArchiveAsync(path);
+        };
+        _startPanel = new Panel { Dock = DockStyle.Fill, Visible = false };
+        var startHint = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 72,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Text = "Rucha Zip\n파일을 여기로 끌어다 놓거나 최근 항목을 여세요 (F6)",
+            Font = new Font(Font.FontFamily, 12f, FontStyle.Bold),
+        };
+        _startPanel.Controls.Add(_startRecents);
+        _startPanel.Controls.Add(startHint);
 
         _statusText = new ToolStripStatusLabel("준비");
         _status = new StatusStrip();
         _status.Items.Add(_statusText);
 
-        Controls.Add(_list);
+        Controls.Add(_split);
+        Controls.Add(_startPanel);
         Controls.Add(toolbar);
         Controls.Add(_status);
+
+        if (_settings.MinimizeToTray)
+        {
+            _tray = new NotifyIcon
+            {
+                Text = "Rucha Zip",
+                Visible = true,
+                Icon = SystemIcons.Application,
+            };
+            _tray.DoubleClick += (_, _) =>
+            {
+                Show();
+                WindowState = FormWindowState.Normal;
+                Activate();
+            };
+            Resize += (_, _) =>
+            {
+                if (WindowState == FormWindowState.Minimized && _settings.MinimizeToTray)
+                    Hide();
+            };
+        }
 
         DragEnter += (_, e) =>
         {
@@ -115,6 +198,8 @@ public sealed class MainForm : Form
             else
                 await OpenArchiveAsync(path);
         };
+
+        FormClosed += (_, _) => _tray?.Dispose();
 
         Load += async (_, _) =>
         {
@@ -216,6 +301,9 @@ public sealed class MainForm : Form
 
             _archivePath = path;
             _entries = entries;
+            _currentFolder = null;
+            ShowArchiveView();
+            RebuildTree(entries);
             BindEntries(entries);
             Text = $"Rucha Zip — {Path.GetFileName(path)}";
             RememberRecent(path);
@@ -296,11 +384,55 @@ public sealed class MainForm : Form
 
     private void BindEntries(IReadOnlyList<ArchiveEntry> entries)
     {
+        var folder = (_currentFolder ?? "").Replace('\\', '/').Trim('/');
         _list.BeginUpdate();
         _list.Items.Clear();
-        foreach (var e in entries)
+        foreach (var raw in entries)
         {
-            var item = new ListViewItem(e.Path.Replace('/', '\\'));
+            var e = raw;
+            var norm = e.Path.Replace('\\', '/').Trim('/');
+            string display;
+            if (string.IsNullOrEmpty(folder))
+            {
+                if (norm.Contains('/'))
+                {
+                    var slash = norm.IndexOf('/');
+                    var top = norm[..slash];
+                    if (_list.Items.Cast<ListViewItem>().Any(i =>
+                            string.Equals(i.Text, top, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    display = top;
+                    e = e with { Path = top + "/", IsDirectory = true, Size = 0, CompressedSize = 0 };
+                }
+                else
+                {
+                    display = Path.GetFileName(norm);
+                }
+            }
+            else
+            {
+                if (!norm.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(norm, folder, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (string.Equals(norm, folder, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var rest = norm[(folder.Length + 1)..];
+                if (rest.Contains('/'))
+                {
+                    var top = rest[..rest.IndexOf('/')];
+                    if (_list.Items.Cast<ListViewItem>().Any(i =>
+                            string.Equals(i.Text, top, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    display = top;
+                    e = e with { Path = folder + "/" + top + "/", IsDirectory = true, Size = 0, CompressedSize = 0 };
+                }
+                else
+                {
+                    display = rest;
+                }
+            }
+
+            var item = new ListViewItem(display);
             item.SubItems.Add(e.IsDirectory ? "" : e.Size.ToString("N0"));
             item.SubItems.Add(e.IsDirectory ? "" : e.CompressedSize.ToString("N0"));
             item.SubItems.Add(e.ModifiedUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "");
@@ -309,6 +441,79 @@ public sealed class MainForm : Form
             _list.Items.Add(item);
         }
         _list.EndUpdate();
+    }
+
+    private void RebuildTree(IReadOnlyList<ArchiveEntry> entries)
+    {
+        _tree.BeginUpdate();
+        _tree.Nodes.Clear();
+        var root = _tree.Nodes.Add("(루트)");
+        root.Tag = "";
+        var map = new Dictionary<string, TreeNode>(StringComparer.OrdinalIgnoreCase) { [""] = root };
+        foreach (var e in entries)
+        {
+            var norm = e.Path.Replace('\\', '/').Trim('/');
+            if (string.IsNullOrEmpty(norm)) continue;
+            var parts = norm.Split('/');
+            var path = "";
+            TreeNode parent = root;
+            var limit = e.IsDirectory ? parts.Length : parts.Length - 1;
+            for (var i = 0; i < limit; i++)
+            {
+                path = string.IsNullOrEmpty(path) ? parts[i] : path + "/" + parts[i];
+                if (!map.TryGetValue(path, out var node))
+                {
+                    node = parent.Nodes.Add(parts[i]);
+                    node.Tag = path;
+                    map[path] = node;
+                }
+                parent = node;
+            }
+        }
+        root.Expand();
+        _tree.SelectedNode = root;
+        _tree.EndUpdate();
+    }
+
+    private void SelectTreeFolder(string folder)
+    {
+        folder = folder.Replace('\\', '/').Trim('/');
+        foreach (TreeNode n in EnumerateNodes(_tree.Nodes))
+        {
+            if (string.Equals(n.Tag as string, folder, StringComparison.OrdinalIgnoreCase))
+            {
+                _tree.SelectedNode = n;
+                n.EnsureVisible();
+                return;
+            }
+        }
+    }
+
+    private static IEnumerable<TreeNode> EnumerateNodes(TreeNodeCollection nodes)
+    {
+        foreach (TreeNode n in nodes)
+        {
+            yield return n;
+            foreach (var c in EnumerateNodes(n.Nodes))
+                yield return c;
+        }
+    }
+
+    private void ShowArchiveView()
+    {
+        _startPanel.Visible = false;
+        _split.Visible = true;
+        _split.BringToFront();
+    }
+
+    private async Task CodePageChangedAsync()
+    {
+        var use949 = _codePage.SelectedIndex == 1;
+        _settings.PreferKoreanZipCodePage = use949;
+        _engine.Configure(zipCodePage: use949 ? 949 : null);
+        SettingsStore.Save(_settings);
+        if (_archivePath is not null)
+            await OpenArchiveAsync(_archivePath);
     }
 
     private async void ExtractClicked(object? sender, EventArgs e)
@@ -566,7 +771,13 @@ public sealed class MainForm : Form
 
     private void ShowEmptyHint()
     {
-        _statusText.Text = "파일을 열거나 끌어다 놓으세요 · 최근 메뉴 사용 가능";
+        _split.Visible = false;
+        _startPanel.Visible = true;
+        _startPanel.BringToFront();
+        _startRecents.Items.Clear();
+        foreach (var path in _settings.RecentFiles.Where(File.Exists).Take(20))
+            _startRecents.Items.Add(path);
+        _statusText.Text = "시작 화면 · F6 토글 · 파일 끌어다 놓기";
     }
 
     private OverwritePolicy? ResolveOverwrite(string dest)
@@ -595,6 +806,14 @@ public sealed class MainForm : Form
         else if (e.Control && e.KeyCode == Keys.N) { _ = CompressClickedSafe(); e.Handled = true; }
         else if (e.Control && e.KeyCode == Keys.T) { _ = TestClickedSafe(); e.Handled = true; }
         else if (e.KeyCode == Keys.F5) { SettingsClicked(sender, e); e.Handled = true; }
+        else if (e.KeyCode == Keys.F6)
+        {
+            if (_startPanel.Visible && _archivePath is not null)
+                ShowArchiveView();
+            else
+                ShowEmptyHint();
+            e.Handled = true;
+        }
         else if (e.KeyCode == Keys.Delete) { _ = DeleteEntriesClickedSafe(); e.Handled = true; }
     }
 

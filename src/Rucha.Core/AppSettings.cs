@@ -15,6 +15,7 @@ public sealed class AppSettings
     public bool DeleteArchiveAfterExtract { get; set; }
     /// <summary>Use CP949 for ZIP paths that are not UTF-8 (Korean legacy archives).</summary>
     public bool PreferKoreanZipCodePage { get; set; } = true;
+    public bool MinimizeToTray { get; set; }
 
     public static AppSettings CreateDefault()
     {
