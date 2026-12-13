@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Rucha.App.Forms;
+using Rucha.App.Services;
 using Rucha.Core;
 using Rucha.Crypto;
 using Rucha.Engine;
@@ -50,6 +52,11 @@ public sealed class MainForm : Form
         _list.Columns.Add("압축 크기", 100);
         _list.Columns.Add("수정한 날짜", 140);
         _list.Columns.Add("CRC", 90);
+        var listMenu = new ContextMenuStrip();
+        var hashItem = new ToolStripMenuItem("선택 항목 SHA-256 (임시 추출)");
+        hashItem.Click += async (_, _) => await HashSelectedAsync();
+        listMenu.Items.Add(hashItem);
+        _list.ContextMenuStrip = listMenu;
 
         _statusText = new ToolStripStatusLabel("준비");
         _status = new StatusStrip();
@@ -204,6 +211,25 @@ public sealed class MainForm : Form
         var selected = _list.SelectedItems.Cast<ListViewItem>()
             .Select(i => ((ArchiveEntry)i.Tag!).Path)
             .ToList();
+
+        var risky = (selected.Count > 0 ? selected : _entries.Select(e => e.Path))
+            .Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                     || p.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
+                     || p.EndsWith(".vbs", StringComparison.OrdinalIgnoreCase)
+                     || p.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)
+                     || p.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
+                     || p.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
+            .Take(8)
+            .ToList();
+        if (risky.Count > 0)
+        {
+            var preview = string.Join("\n", risky);
+            var answer = MessageBox.Show(this,
+                $"실행 가능 파일이 포함되어 있습니다.\n계속 풀까요?\n\n{preview}",
+                "Rucha Zip", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (answer != DialogResult.Yes)
+                return;
+        }
 
         var password = dlg.Password;
         var archive = _archivePath;
@@ -364,6 +390,41 @@ public sealed class MainForm : Form
         {
             _statusText.Text = "복호화 완료";
             Process.Start(new ProcessStartInfo { FileName = fbd.SelectedPath, UseShellExecute = true });
+        }
+    }
+
+    private async Task HashSelectedAsync()
+    {
+        if (_archivePath is null || _list.SelectedItems.Count == 0)
+            return;
+        var entry = (ArchiveEntry)_list.SelectedItems[0].Tag!;
+        if (entry.IsDirectory)
+            return;
+
+        var temp = Path.Combine(Path.GetTempPath(), "rucha-hash", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        try
+        {
+            await _engine.ExtractAsync(_archivePath, new ExtractOptions
+            {
+                DestinationDirectory = temp,
+                Overwrite = OverwritePolicy.Overwrite,
+                Paths = [entry.Path],
+            });
+            var file = Directory.GetFiles(temp, "*", SearchOption.AllDirectories).FirstOrDefault();
+            if (file is null)
+                return;
+            await using var fs = File.OpenRead(file);
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(fs));
+            MessageBox.Show(this, $"{entry.Path}\nSHA-256:\n{hash}", "Rucha Zip");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Rucha Zip", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            try { Directory.Delete(temp, true); } catch { }
         }
     }
 

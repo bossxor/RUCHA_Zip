@@ -55,22 +55,6 @@ public sealed class CompressDialog : Form
             Width = 440,
             Text = Path.Combine(initialDir ?? Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "archive.zip"),
         };
-        var browse = new Button { Left = 460, Top = 206, Width = 80, Text = "..." };
-        browse.Click += (_, _) =>
-        {
-            using var sfd = new SaveFileDialog
-            {
-                Filter = "ZIP (*.zip)|*.zip|7z (*.7z)|*.7z",
-                FileName = Path.GetFileName(_archivePath.Text),
-            };
-            if (sfd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(sfd.FileName))
-            {
-                var chosen = sfd.FileName;
-                _archivePath.Text = chosen;
-                var extension = Path.GetExtension(chosen) ?? string.Empty;
-                _format.SelectedIndex = extension.Equals(".7z", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            }
-        };
 
         Controls.Add(new Label { Left = 12, Top = 244, Width = 60, Text = "프로필" });
         var profile = new ComboBox
@@ -98,6 +82,23 @@ public sealed class CompressDialog : Form
             var path = _archivePath.Text;
             var ext = _format.SelectedIndex == 1 ? ".7z" : ".zip";
             _archivePath.Text = Path.ChangeExtension(path, ext);
+        };
+
+        var browse = new Button { Left = 460, Top = 206, Width = 80, Text = "..." };
+        browse.Click += (_, _) =>
+        {
+            using var sfd = new SaveFileDialog
+            {
+                Filter = "ZIP (*.zip)|*.zip|7z (*.7z)|*.7z",
+                FileName = Path.GetFileName(_archivePath.Text),
+            };
+            if (sfd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(sfd.FileName))
+            {
+                var chosen = sfd.FileName;
+                _archivePath.Text = chosen;
+                var extension = Path.GetExtension(chosen) ?? string.Empty;
+                _format.SelectedIndex = extension.Equals(".7z", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            }
         };
 
         Controls.Add(new Label { Left = 350, Top = 244, Width = 40, Text = "레벨" });
