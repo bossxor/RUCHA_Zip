@@ -46,7 +46,7 @@ Reference only: installed Bandizip UI strings (`Korean.lang`), `bz` CLI, setting
 | Compress | zip, zipx (where feasible), 7z, tar, tgz, gz, xz, iso (where feasible), exe (SFX), level, password, split, per-name archive, test after, delete sources |
 | Modify | Add/delete/rename when format allows; clear errors when not |
 | Test | Integrity test |
-| Settings | General / associations / shell / extract / compress / view / security (temp) / misc / language |
+| Settings | General / **associations (Bandizip-style checkbox grid)** / shell / extract / compress / view / security (temp) / misc / language; **Windows 기본 프로그램 설정** deep-link |
 | Shell | Double-click policy, extract/compress shortcuts, submenu, DnD add-to-zip; encrypt/decrypt shortcuts |
 | UX | Duplicate-file dialog, password prompt, progress+pause, optional tray minimize, low priority |
 | File crypto | EasyCrypt-like: multi-file AES-256 encrypt/decrypt, progress, optional email-attach after encrypt (no ads) |
@@ -105,6 +105,37 @@ Reference: EasyCrypt 2.x UX (AES-256 file encrypt, shell encrypt/decrypt, multi-
 | **Fallback** | If `.ezc` write is unsafe/unclear: **read `.ezc` + write `.renc` only**, UI states “opens EasyCrypt 2.x; new encrypts use Rucha format” |
 | **Non-goal** | Password recovery; supporting abandoned EasyCrypt 1.x (vendor already broke compat) unless samples prove trivial |
 | **Legal/ethics** | Interop for user-owned ciphertext only; no bundling EasyCrypt binaries; no adware |
+
+## Supported formats & file associations
+
+Reference UI: Bandizip **환경 설정 → 파일 연결** (grouped checkboxes + 필수/전부/없음 + 지금 적용 + **Windows 기본 프로그램 설정** link). Rucha ships the same *workflow*, not Bandizip assets.
+
+### Capability matrix (engine = bundled 7-Zip 26.x unless noted)
+
+| Group | Extensions | Extract (read) | Create (write) | Associate |
+|-------|------------|----------------|----------------|-----------|
+| Archive | `.zip` `.zipx` `.7z` `.rar` `.001` (split) `.cab` `.arj` `.lha` `.lzh` `.zpaq` `.zstd`/`.zst` `.br` `.pea` (best-effort) | Yes via 7z where format supported | **v1 write focus:** `.zip` `.7z` (+ split/SFX later); others create = no or later | Yes (user checkbox) |
+| Korean legacy | `.alz` `.egg` | Phase 10 / extra backend if 7z insufficient | No | Yes when readable |
+| UNIX | `.tar` `.gz` `.tgz` `.bz` `.bz2` `.tbz` `.tbz2` `.xz` `.txz` `.lzma` `.tlz` `.lz` `.z` `.lz4` (+ uu/uue/xxe best-effort) | Yes via 7z | `.tar` `.tgz` `.gz` `.xz` when exposed in compress UI | Yes |
+| App bundles | `.jar` `.war` `.apk` `.ipa` `.xpi` `.deb` `.asar` | Yes (zip-like / 7z) | Treat as zip where safe; not primary | Yes |
+| Disc images | `.iso` `.img` `.isz` `.udf` `.wim` `.bin` `.i00` | Yes via 7z where supported | `.iso` later / limited | Yes (optional; IMG often unchecked by default) |
+| Rucha crypto | `.renc` (open) + `.ezc` (EasyCrypt 2.x decrypt) | Crypto module (Phase 9) | `.renc` (+ `.ezc` if spike allows write) | Yes |
+| Bandizip-only / niche | `.bh` `.pma` `.ace` `.arc` `.aes` (as in Bandizip list) | Associate only if 7z opens; else show “미지원” and leave unchecked by default | No | Optional checkbox, disabled or warn if unsupported |
+
+**Essential preset (필수 파일 선택):** `.zip` `.7z` `.rar` `.tar` `.gz` `.tgz` `.xz` `.iso` + `.renc`/`.ezc` when crypto ships.
+
+### Associations settings UI (required)
+
+Mirror Bandizip layout in Rucha settings:
+
+1. Left nav includes **파일 연결**
+2. Title: 파일 연결 확장자 목록
+3. Groups with multi-column checkboxes (압축 / UNIX / 기타 / CD·DVD / Rucha 암호화)
+4. Buttons: **필수 파일 선택** / **전부 선택** / **선택 안 함** / **지금 적용**
+5. Link: **Windows 기본 프로그램 설정** → open OS UI (`ms-settings:defaultapps` on Win10/11, fallback to classic Default Programs / `Computer\HKEY...` helper as needed)
+6. Apply writes Rucha ProgIDs + optional “set as default” prompts per Windows rules (Win10+ often requires Settings UI — deep-link is mandatory even when silent assign is limited)
+
+No ads on this page. No icon-pack store link.
 
 ## Ad-zero policy (hard rules)
 
