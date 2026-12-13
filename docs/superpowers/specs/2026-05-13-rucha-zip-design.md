@@ -221,7 +221,7 @@ Visual tone: dense utility UI, minimal chrome. Brand **Rucha** as the primary wi
 
 Stop after each phase for a manual smoke. Do not implement everything in one pass.
 
-**Current repo state:** Phase 0 design (updated with extras + EasyCrypt-like). Implementation still deferred.
+**Current repo state:** Phase 0 design + **Phase 1 engine smoke landed** (`Rucha.Core`, `Rucha.Engine` via `7z.exe`, tests green). GUI not started.
 
 ## Risks
 
@@ -241,7 +241,7 @@ Stop after each phase for a manual smoke. Do not implement everything in one pas
 
 ## Resume hint
 
-Next session: start **Phase 1** (`Rucha.Core` + `Rucha.Engine` + automated smoke against `7z.dll`). No user CLI. `.ezc` read-compat = **yes** (Phase 9a spike).
+Next session: start **Phase 2** WinForms viewer (open/list/extract dialog/progress). Engine already: `SevenZipCliEngine` + `PathSafety`. `.ezc` read-compat = **yes** (Phase 9a spike).
 
 ## Rejected
 

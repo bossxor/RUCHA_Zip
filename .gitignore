@@ -5,7 +5,8 @@ obj/
 *.suo
 *.dll
 *.exe
-!native/7z/**/*.dll
+!native/7z/**
+
 .DS_Store
 Thumbs.db
 *.log
