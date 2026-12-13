@@ -9,11 +9,16 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>Rucha.App</RootNamespace>
     <AssemblyName>Rucha</AssemblyName>
-    <Version>0.1.1</Version>
-    <InformationalVersion>0.1.1</InformationalVersion>
+    <Version>0.1.2</Version>
+    <InformationalVersion>0.1.2</InformationalVersion>
     <Product>Rucha Zip</Product>
     <Company>bossxor</Company>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\app.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Rucha.Core\Rucha.Core.csproj" />

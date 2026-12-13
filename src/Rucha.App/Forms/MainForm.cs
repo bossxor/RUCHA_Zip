@@ -36,6 +36,9 @@ public sealed class MainForm : Form
         Height = 640;
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
+        var appIcon = LoadAppIcon();
+        if (appIcon is not null)
+            Icon = appIcon;
 
         var toolbar = new ToolStrip();
         toolbar.Items.Add(Button("열기", OpenArchiveClicked));
@@ -162,7 +165,7 @@ public sealed class MainForm : Form
             {
                 Text = "Rucha Zip",
                 Visible = true,
-                Icon = SystemIcons.Application,
+                Icon = LoadAppIcon() ?? SystemIcons.Application,
             };
             _tray.DoubleClick += (_, _) =>
             {
@@ -260,6 +263,23 @@ public sealed class MainForm : Form
         var b = new ToolStripButton(text) { DisplayStyle = ToolStripItemDisplayStyle.Text };
         b.Click += onClick;
         return b;
+    }
+
+    private static Icon? LoadAppIcon()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+            if (!File.Exists(path))
+                path = Path.Combine(AppContext.BaseDirectory, "app.ico");
+            if (!File.Exists(path))
+                return null;
+            return new Icon(path);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static bool LooksLikeArchive(string path)

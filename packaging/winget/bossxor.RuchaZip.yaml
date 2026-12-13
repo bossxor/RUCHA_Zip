@@ -1,6 +1,6 @@
 # winget manifest skeleton — fill PackageVersion/InstallerUrl/InstallerSha256 on release
 PackageIdentifier: bossxor.RuchaZip
-PackageVersion: 0.1.1
+PackageVersion: 0.1.2
 PackageLocale: en-US
 Publisher: bossxor
 PackageName: Rucha Zip
@@ -19,7 +19,7 @@ Installers:
     NestedInstallerFiles:
       - RelativeFilePath: Rucha.exe
         PortableCommandAlias: rucha-gui
-    InstallerUrl: https://github.com/bossxor/RUCHA_Zip/releases/download/v0.1.1/RuchaZip-win-x64.zip
-    InstallerSha256: 233EC8F21678E456DD4758D9A45DD74C85284D536C1E43FB329AAA5158B8F1DD
+    InstallerUrl: https://github.com/bossxor/RUCHA_Zip/releases/download/v0.1.2/RuchaZip-win-x64.zip
+    InstallerSha256: 9B20E8EC8EFE591465BF0C0C1A624FA15BF1D2C08695F7F955AE463B54F32E20
 ManifestType: singleton
 ManifestVersion: 1.6.0
