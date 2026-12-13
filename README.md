@@ -13,8 +13,18 @@ dotnet test Rucha.sln
 Portable zip:
 
 ```powershell
-pwsh scripts/publish-zip.ps1
+powershell -File scripts/publish-zip.ps1
 ```
+
+Installer (MSI — Program Files, Start Menu, Default Apps registration):
+
+```powershell
+# once: dotnet tool install -g wix --version 5.0.2
+powershell -File scripts/publish-msi.ps1
+# output: artifacts/RuchaZip-Setup-x64.msi
+```
+
+연결 프로그램·Windows 기본 앱은 **설치본(MSI)** 권장. 포터블은 설정 안 HKCU 연결만 가능.
 
 ## Shipped
 
@@ -28,7 +38,7 @@ pwsh scripts/publish-zip.ps1
 - Image preview, SHA-256 peek, exe warn, zip-slip guard
 - ALZ/EGG: list/extract via ESTsoft UnEGG (`native/unegg/`, non-commercial; see license)
 - Hotkeys: Ctrl+O/E/N/T, Del, F5
-- Packaging: `packaging/scoop`, `packaging/winget` (v0.1.0 SHA filled)
+- Packaging: MSI (`packaging/wix`, `scripts/publish-msi.ps1`), scoop, winget
 - 최근 파일, 정보, 덮어쓰기 묻기, 텍스트 미리보기, CP949 ZIP, 휴대용 모드
 
 ## Docs

@@ -16,11 +16,13 @@ public sealed class MainForm : Form
     private readonly TreeView _tree;
     private readonly SplitContainer _split;
     private readonly Panel _startPanel;
-    private readonly ListBox _startRecents;
+    private readonly ListView _startRecents;
     private readonly StatusStrip _status;
     private readonly ToolStripStatusLabel _statusText;
     private readonly ToolStripDropDownButton _recentsButton;
     private readonly ToolStripComboBox _codePage;
+    private readonly ImageList _toolbarIcons;
+    private readonly ImageList _listIcons;
     private readonly NotifyIcon? _tray;
     private string? _archivePath;
     private string? _currentFolder;
@@ -32,38 +34,60 @@ public sealed class MainForm : Form
         _engine.Configure(zipCodePage: _settings.PreferKoreanZipCodePage ? 949 : null);
 
         Text = "Rucha Zip";
-        Width = 960;
-        Height = 640;
+        Width = 1040;
+        Height = 700;
+        MinimumSize = new Size(820, 560);
         StartPosition = FormStartPosition.CenterScreen;
         AllowDrop = true;
+        Font = AppFonts.Body(9.5f);
         var appIcon = LoadAppIcon();
         if (appIcon is not null)
             Icon = appIcon;
 
-        var toolbar = new ToolStrip();
-        toolbar.Items.Add(Button("열기", OpenArchiveClicked));
-        _recentsButton = new ToolStripDropDownButton("최근") { DisplayStyle = ToolStripItemDisplayStyle.Text };
+        _toolbarIcons = UiIcons.CreateToolbarList(28);
+        _listIcons = UiIcons.CreateListIcons(20);
+
+        var toolbar = new ToolStrip
+        {
+            ImageList = _toolbarIcons,
+            ImageScalingSize = new Size(28, 28),
+            GripStyle = ToolStripGripStyle.Hidden,
+            Padding = new Padding(8, 6, 8, 6),
+            AutoSize = false,
+            Height = 52,
+            Font = AppFonts.BodySemi(9f),
+            ShowItemToolTips = true,
+        };
+        toolbar.Items.Add(IconButton("열기", UiIcons.Open, OpenArchiveClicked));
+        _recentsButton = new ToolStripDropDownButton("최근")
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Image,
+            ImageIndex = UiIcons.Recent,
+            ImageScaling = ToolStripItemImageScaling.SizeToFit,
+            AutoSize = false,
+            Size = new Size(44, 44),
+            ToolTipText = "최근",
+        };
         RebuildRecentsMenu();
         toolbar.Items.Add(_recentsButton);
-        toolbar.Items.Add(Button("풀기", ExtractClicked));
-        toolbar.Items.Add(Button("일괄 풀기", BatchExtractClicked));
-        toolbar.Items.Add(Button("새로 압축", CompressClicked));
-        toolbar.Items.Add(Button("추가", AddFilesClicked));
-        toolbar.Items.Add(Button("삭제", DeleteEntriesClicked));
-        toolbar.Items.Add(Button("테스트", TestClicked));
+        toolbar.Items.Add(IconButton("풀기", UiIcons.Extract, ExtractClicked));
+        toolbar.Items.Add(IconButton("일괄", UiIcons.Batch, BatchExtractClicked));
+        toolbar.Items.Add(IconButton("압축", UiIcons.Compress, CompressClicked));
+        toolbar.Items.Add(IconButton("추가", UiIcons.Add, AddFilesClicked));
+        toolbar.Items.Add(IconButton("삭제", UiIcons.Delete, DeleteEntriesClicked));
+        toolbar.Items.Add(IconButton("테스트", UiIcons.Test, TestClicked));
         toolbar.Items.Add(new ToolStripSeparator());
-        toolbar.Items.Add(Button("파일 암호화", EncryptClicked));
-        toolbar.Items.Add(Button("파일 복호화", DecryptClicked));
+        toolbar.Items.Add(IconButton("암호화", UiIcons.Encrypt, EncryptClicked));
+        toolbar.Items.Add(IconButton("복호화", UiIcons.Decrypt, DecryptClicked));
         toolbar.Items.Add(new ToolStripSeparator());
-        toolbar.Items.Add(new ToolStripLabel("코드페이지"));
-        _codePage = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
+        _codePage = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 88, ToolTipText = "ZIP 코드페이지" };
         _codePage.Items.AddRange(["UTF-8", "CP949"]);
         _codePage.SelectedIndex = _settings.PreferKoreanZipCodePage ? 1 : 0;
         _codePage.SelectedIndexChanged += async (_, _) => await CodePageChangedAsync();
         toolbar.Items.Add(_codePage);
         toolbar.Items.Add(new ToolStripSeparator());
-        toolbar.Items.Add(Button("설정", SettingsClicked));
-        toolbar.Items.Add(Button("정보", (_, _) =>
+        toolbar.Items.Add(IconButton("설정", UiIcons.Settings, SettingsClicked));
+        toolbar.Items.Add(IconButton("정보", UiIcons.About, (_, _) =>
         {
             using var about = new AboutForm();
             ThemeService.Apply(about, _settings.DarkMode);
@@ -78,6 +102,9 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill,
             HideSelection = false,
             ShowLines = true,
+            BorderStyle = BorderStyle.None,
+            Font = AppFonts.Body(9.5f),
+            ImageList = _listIcons,
         };
         _tree.AfterSelect += (_, _) =>
         {
@@ -91,7 +118,10 @@ public sealed class MainForm : Form
             View = View.Details,
             FullRowSelect = true,
             MultiSelect = true,
-            GridLines = true,
+            GridLines = false,
+            BorderStyle = BorderStyle.None,
+            Font = AppFonts.Body(9.5f),
+            SmallImageList = _listIcons,
         };
         _list.Columns.Add("이름", 360);
         _list.Columns.Add("원본 크기", 100);
@@ -128,30 +158,15 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill,
             SplitterDistance = 220,
             Panel1MinSize = 120,
+            BorderStyle = BorderStyle.None,
         };
         _split.Panel1.Controls.Add(_tree);
         _split.Panel2.Controls.Add(_list);
 
-        _startRecents = new ListBox { Dock = DockStyle.Fill };
-        _startRecents.DoubleClick += async (_, _) =>
-        {
-            if (_startRecents.SelectedItem is string path && File.Exists(path))
-                await OpenArchiveAsync(path);
-        };
-        _startPanel = new Panel { Dock = DockStyle.Fill, Visible = false };
-        var startHint = new Label
-        {
-            Dock = DockStyle.Top,
-            Height = 72,
-            TextAlign = ContentAlignment.MiddleCenter,
-            Text = "Rucha Zip\n파일을 여기로 끌어다 놓거나 최근 항목을 여세요 (F6)",
-            Font = new Font(Font.FontFamily, 12f, FontStyle.Bold),
-        };
-        _startPanel.Controls.Add(_startRecents);
-        _startPanel.Controls.Add(startHint);
+        _startPanel = BuildStartPanel(out _startRecents);
 
-        _statusText = new ToolStripStatusLabel("준비");
-        _status = new StatusStrip();
+        _statusText = new ToolStripStatusLabel("준비") { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+        _status = new StatusStrip { Font = AppFonts.Body(9f), Padding = new Padding(8, 2, 8, 2) };
         _status.Items.Add(_statusText);
 
         Controls.Add(_split);
@@ -258,21 +273,182 @@ public sealed class MainForm : Form
         };
     }
 
-    private static ToolStripButton Button(string text, EventHandler onClick)
+    private ToolStripButton IconButton(string text, int imageIndex, EventHandler onClick)
     {
-        var b = new ToolStripButton(text) { DisplayStyle = ToolStripItemDisplayStyle.Text };
+        var b = new ToolStripButton(text)
+        {
+            DisplayStyle = ToolStripItemDisplayStyle.Image,
+            ImageIndex = imageIndex,
+            ImageScaling = ToolStripItemImageScaling.SizeToFit,
+            AutoSize = false,
+            Size = new Size(44, 44),
+            Margin = new Padding(2, 0, 2, 0),
+            ToolTipText = text,
+        };
         b.Click += onClick;
         return b;
+    }
+
+    private Panel BuildStartPanel(out ListView recents)
+    {
+        var panel = new Panel { Dock = DockStyle.Fill, Visible = false };
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            Padding = new Padding(20, 12, 20, 12),
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 128f));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));
+
+        var heroHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Tag = "hero-skip",
+            Margin = new Padding(0, 0, 0, 6),
+            Padding = new Padding(0),
+        };
+        var hero = new PictureBox
+        {
+            Dock = DockStyle.Fill,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Tag = "hero-skip",
+            BackColor = Color.FromArgb(232, 245, 242),
+        };
+        var heroPath = ResolveAsset("start-hero.jpg");
+        if (heroPath is not null)
+        {
+            try { hero.Image = Image.FromFile(heroPath); }
+            catch { /* keep empty */ }
+        }
+
+        var brand = new PictureBox
+        {
+            Size = new Size(56, 56),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.Transparent,
+            Tag = "hero-skip",
+        };
+        var appPng = ResolveAsset("app.png");
+        if (appPng is not null)
+        {
+            try { brand.Image = Image.FromFile(appPng); }
+            catch { /* ignore */ }
+        }
+        brand.Location = new Point(12, 12);
+        heroHost.Controls.Add(hero);
+        heroHost.Controls.Add(brand);
+        brand.BringToFront();
+
+        var dropHint = new Label
+        {
+            AutoSize = false,
+            Height = 26,
+            Dock = DockStyle.Bottom,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = AppFonts.BodySemi(9.5f),
+            Text = "끌어다 놓기 · 열기 · 압축",
+            Tag = "hero-skip",
+            BackColor = Color.FromArgb(180, 15, 158, 140),
+            ForeColor = Color.White,
+        };
+        heroHost.Controls.Add(dropHint);
+        dropHint.BringToFront();
+
+        var actions = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 5,
+            RowCount = 1,
+            Padding = new Padding(0, 2, 0, 2),
+        };
+        for (var i = 0; i < 5; i++)
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+        actions.Controls.Add(MakeHeroTile("열기", UiIcons.HeroAction(UiIcons.DrawOpen, 56), OpenArchiveClicked), 0, 0);
+        actions.Controls.Add(MakeHeroTile("압축", UiIcons.HeroAction(UiIcons.DrawCompress, 56), CompressClicked), 1, 0);
+        actions.Controls.Add(MakeHeroTile("풀기", UiIcons.HeroAction(UiIcons.DrawExtract, 56), ExtractClicked), 2, 0);
+        actions.Controls.Add(MakeHeroTile("암호화", UiIcons.HeroAction(UiIcons.DrawLock, 56), EncryptClicked), 3, 0);
+        actions.Controls.Add(MakeHeroTile("복호화", UiIcons.HeroAction(UiIcons.DrawUnlock, 56), DecryptClicked), 4, 0);
+        foreach (Control c in actions.Controls)
+            c.Dock = DockStyle.Fill;
+
+        var recentIcons = UiIcons.CreateListIcons(32);
+        var recentList = new ListView
+        {
+            Dock = DockStyle.Fill,
+            View = View.LargeIcon,
+            MultiSelect = false,
+            BorderStyle = BorderStyle.None,
+            Font = AppFonts.Body(9f),
+            LargeImageList = recentIcons,
+            ShowItemToolTips = true,
+        };
+        recentList.DoubleClick += async (_, _) =>
+        {
+            if (recentList.SelectedItems.Count == 1 && recentList.SelectedItems[0].Tag is string path && File.Exists(path))
+                await OpenArchiveAsync(path);
+        };
+        recents = recentList;
+
+        var recentHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 4, 0, 0) };
+        var recentLabel = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 24,
+            Text = "최근",
+            Font = AppFonts.Title(11f),
+            TextAlign = ContentAlignment.MiddleLeft,
+        };
+        recentHost.Controls.Add(recentList);
+        recentHost.Controls.Add(recentLabel);
+
+        layout.Controls.Add(heroHost, 0, 0);
+        layout.Controls.Add(actions, 0, 1);
+        layout.Controls.Add(recentHost, 0, 2);
+        panel.Controls.Add(layout);
+        return panel;
+    }
+
+    private static Button MakeHeroTile(string text, Image image, EventHandler onClick)
+    {
+        var b = new Button
+        {
+            Text = text,
+            Image = image,
+            TextImageRelation = TextImageRelation.ImageAboveText,
+            FlatStyle = FlatStyle.Flat,
+            Font = AppFonts.BodySemi(9f),
+            Margin = new Padding(4),
+            Tag = "accent-tile",
+            Cursor = Cursors.Hand,
+            Padding = new Padding(4),
+        };
+        b.FlatAppearance.BorderSize = 0;
+        b.FlatAppearance.MouseOverBackColor = Color.FromArgb(232, 245, 242);
+        b.Click += onClick;
+        return b;
+    }
+
+    private static string? ResolveAsset(string fileName)
+    {
+        var candidates = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "Assets", fileName),
+            Path.Combine(AppContext.BaseDirectory, fileName),
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Assets", fileName),
+        };
+        return candidates.FirstOrDefault(File.Exists);
     }
 
     private static Icon? LoadAppIcon()
     {
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
-            if (!File.Exists(path))
-                path = Path.Combine(AppContext.BaseDirectory, "app.ico");
-            if (!File.Exists(path))
+            var path = ResolveAsset("app.ico");
+            if (path is null)
                 return null;
             return new Icon(path);
         }
@@ -452,12 +628,15 @@ public sealed class MainForm : Form
                 }
             }
 
-            var item = new ListViewItem(display);
+            var item = new ListViewItem(display)
+            {
+                ImageIndex = e.IsDirectory ? UiIcons.ListFolder : UiIcons.ListFile,
+                Tag = e,
+            };
             item.SubItems.Add(e.IsDirectory ? "" : e.Size.ToString("N0"));
             item.SubItems.Add(e.IsDirectory ? "" : e.CompressedSize.ToString("N0"));
             item.SubItems.Add(e.ModifiedUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "");
             item.SubItems.Add(e.Crc?.ToString("X8") ?? "");
-            item.Tag = e;
             _list.Items.Add(item);
         }
         _list.EndUpdate();
@@ -469,6 +648,8 @@ public sealed class MainForm : Form
         _tree.Nodes.Clear();
         var root = _tree.Nodes.Add("(루트)");
         root.Tag = "";
+        root.ImageIndex = UiIcons.ListArchive;
+        root.SelectedImageIndex = UiIcons.ListArchive;
         var map = new Dictionary<string, TreeNode>(StringComparer.OrdinalIgnoreCase) { [""] = root };
         foreach (var e in entries)
         {
@@ -485,6 +666,8 @@ public sealed class MainForm : Form
                 {
                     node = parent.Nodes.Add(parts[i]);
                     node.Tag = path;
+                    node.ImageIndex = UiIcons.ListFolder;
+                    node.SelectedImageIndex = UiIcons.ListFolder;
                     map[path] = node;
                 }
                 parent = node;
@@ -794,10 +977,32 @@ public sealed class MainForm : Form
         _split.Visible = false;
         _startPanel.Visible = true;
         _startPanel.BringToFront();
+        _startRecents.BeginUpdate();
         _startRecents.Items.Clear();
+        var any = false;
         foreach (var path in _settings.RecentFiles.Where(File.Exists).Take(20))
-            _startRecents.Items.Add(path);
-        _statusText.Text = "시작 화면 · F6 토글 · 파일 끌어다 놓기";
+        {
+            any = true;
+            var item = new ListViewItem(Path.GetFileName(path))
+            {
+                ImageIndex = UiIcons.ListArchive,
+                Tag = path,
+                ToolTipText = path,
+            };
+            _startRecents.Items.Add(item);
+        }
+        if (!any)
+        {
+            _startRecents.Items.Add(new ListViewItem("아직 없음")
+            {
+                ImageIndex = UiIcons.ListArchive,
+                Tag = null,
+            });
+        }
+        _startRecents.EndUpdate();
+        _statusText.Text = AppFonts.UsedPretendard
+            ? "시작 · 아이콘 작업 · F6"
+            : $"시작 · 아이콘 작업 · F6 · 글꼴 {AppFonts.ResolvedFamily}";
     }
 
     private OverwritePolicy? ResolveOverwrite(string dest)

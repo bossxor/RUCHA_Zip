@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Rucha Zip MSI (WiX 5).
+  Build: pwsh scripts/publish-msi.ps1
+  UpgradeCode is stable across versions — do not change.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+      Name="Rucha Zip"
+      Manufacturer="bossxor"
+      Version="$(var.ProductVersion)"
+      UpgradeCode="A7C4E2B1-9F3D-4A68-8E21-5C6D7B8A9E0F"
+      Scope="perMachine"
+      Language="1033">
+
+    <SummaryInformation Description="Lightweight ad-free Windows archive manager" />
+
+    <MajorUpgrade
+        DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+        Schedule="afterInstallInitialize" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="!(bindpath.publish)\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/bossxor/RUCHA_Zip" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/bossxor/RUCHA_Zip" />
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="!(bindpath.packaging)\License.rtf" />
+
+    <Feature Id="Main" Title="Rucha Zip" Description="Application files" Level="1">
+      <ComponentGroupRef Id="AppPayload" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="AppPaths" />
+      <ComponentRef Id="DefaultPrograms" />
+      <ComponentGroupRef Id="FileAssociations" />
+    </Feature>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Rucha Zip" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Rucha Zip" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- Harvest published bits (exclude debug junk via publish script cleanup). -->
+    <ComponentGroup Id="AppPayload" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.publish)\**">
+        <Exclude Files="!(bindpath.publish)\**\*.pdb" />
+        <Exclude Files="!(bindpath.publish)\**\*.log" />
+      </Files>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Guid="B1C2D3E4-F5A6-4789-8B0C-1D2E3F4A5B6C">
+      <Shortcut
+          Id="StartMenuRucha"
+          Name="Rucha Zip"
+          Description="Rucha Zip archive manager"
+          Target="[INSTALLFOLDER]Rucha.exe"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="AppIcon" />
+      <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\bossxor\RuchaZip" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="C2D3E4F5-A6B7-4890-9C1D-2E3F4A5B6C7D">
+      <Shortcut
+          Id="DesktopRucha"
+          Name="Rucha Zip"
+          Description="Rucha Zip archive manager"
+          Target="[INSTALLFOLDER]Rucha.exe"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="AppIcon" />
+      <RegistryValue Root="HKCU" Key="Software\bossxor\RuchaZip" Name="Desktop" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="AppPaths" Directory="INSTALLFOLDER" Guid="D3E4F5A6-B7C8-4901-AD2E-3F4A5B6C7D8E">
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Rucha.exe">
+        <RegistryValue Type="string" Value="[INSTALLFOLDER]Rucha.exe" />
+        <RegistryValue Name="Path" Type="string" Value="[INSTALLFOLDER]" />
+      </RegistryKey>
+      <RegistryValue Root="HKLM" Key="SOFTWARE\bossxor\RuchaZip" Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+    </Component>
+
+    <!-- Makes Rucha appear in Windows Default Apps / Open with. -->
+    <Component Id="DefaultPrograms" Directory="INSTALLFOLDER" Guid="E4F5A6B7-C8D9-4012-BE3F-4A5B6C7D8E9F">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\RegisteredApplications" Name="Rucha Zip" Type="string" Value="Software\bossxor\RuchaZip\Capabilities" KeyPath="yes" />
+      <RegistryKey Root="HKLM" Key="SOFTWARE\bossxor\RuchaZip\Capabilities">
+        <RegistryValue Name="ApplicationName" Type="string" Value="Rucha Zip" />
+        <RegistryValue Name="ApplicationDescription" Type="string" Value="Lightweight ad-free Windows archive manager" />
+        <RegistryValue Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]Rucha.exe,0" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="SOFTWARE\bossxor\RuchaZip\Capabilities\FileAssociations">
+        <RegistryValue Name=".zip" Type="string" Value="RuchaZip.zip" />
+        <RegistryValue Name=".7z" Type="string" Value="RuchaZip.7z" />
+        <RegistryValue Name=".rar" Type="string" Value="RuchaZip.rar" />
+        <RegistryValue Name=".tar" Type="string" Value="RuchaZip.tar" />
+        <RegistryValue Name=".gz" Type="string" Value="RuchaZip.gz" />
+        <RegistryValue Name=".tgz" Type="string" Value="RuchaZip.tgz" />
+        <RegistryValue Name=".xz" Type="string" Value="RuchaZip.xz" />
+        <RegistryValue Name=".iso" Type="string" Value="RuchaZip.iso" />
+        <RegistryValue Name=".alz" Type="string" Value="RuchaZip.alz" />
+        <RegistryValue Name=".egg" Type="string" Value="RuchaZip.egg" />
+        <RegistryValue Name=".jar" Type="string" Value="RuchaZip.jar" />
+        <RegistryValue Name=".apk" Type="string" Value="RuchaZip.apk" />
+        <RegistryValue Name=".renc" Type="string" Value="RuchaZip.renc" />
+        <RegistryValue Name=".ezc" Type="string" Value="RuchaZip.ezc" />
+        <RegistryValue Name=".001" Type="string" Value="RuchaZip.001" />
+      </RegistryKey>
+    </Component>
+
+    <ComponentGroup Id="FileAssociations" Directory="INSTALLFOLDER">
+      <?foreach Ext in zip;7z;rar;tar;gz;tgz;xz;iso;alz;egg;jar;apk;renc;ezc;001?>
+      <Component Id="Assoc_$(var.Ext)" Guid="*">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\RuchaZip.$(var.Ext)">
+          <RegistryValue Type="string" Value="Rucha Zip $(var.Ext) Archive" />
+          <RegistryKey Key="DefaultIcon">
+            <RegistryValue Type="string" Value="[INSTALLFOLDER]Rucha.exe,0" />
+          </RegistryKey>
+          <RegistryKey Key="shell\open\command">
+            <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]Rucha.exe&quot; &quot;%1&quot;" />
+          </RegistryKey>
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\.$(var.Ext)\OpenWithProgids">
+          <RegistryValue Name="RuchaZip.$(var.Ext)" Type="string" Value="" KeyPath="yes" />
+        </RegistryKey>
+      </Component>
+      <?endforeach?>
+    </ComponentGroup>
+  </Package>
+</Wix>
