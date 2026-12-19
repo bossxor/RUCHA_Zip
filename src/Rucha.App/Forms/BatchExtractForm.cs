@@ -5,7 +5,11 @@ namespace Rucha.App.Forms;
 
 public sealed class BatchExtractForm : Form
 {
-    private readonly ListBox _archives = new() { Dock = DockStyle.Fill };
+    private readonly ListBox _archives = new()
+    {
+        Dock = DockStyle.Fill,
+        SelectionMode = SelectionMode.MultiExtended,
+    };
     private readonly TextBox _dest = new();
     private readonly IArchiveEngine _engine = new CompositeArchiveEngine();
 
@@ -51,7 +55,20 @@ public sealed class BatchExtractForm : Form
 
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 48 };
         var run = new Button { Text = "순차 풀기 시작", Left = 320, Top = 10, Width = 120 };
-        run.Click += async (_, _) => await RunAsync();
+        run.Click += async (_, _) =>
+        {
+            // The progress window is modeless: do not start the same queue a second time.
+            if (!run.Enabled) return;
+            run.Enabled = false;
+            try
+            {
+                await RunAsync();
+            }
+            finally
+            {
+                if (!run.IsDisposed) run.Enabled = true;
+            }
+        };
         var close = new Button { Text = "닫기", Left = 450, Top = 10, Width = 70, DialogResult = DialogResult.Cancel };
         bottom.Controls.Add(run);
         bottom.Controls.Add(close);
