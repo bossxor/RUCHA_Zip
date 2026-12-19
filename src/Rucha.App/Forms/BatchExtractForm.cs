@@ -70,16 +70,42 @@ public sealed class BatchExtractForm : Form
         }
 
         var destRoot = _dest.Text.Trim();
-        Directory.CreateDirectory(destRoot);
+        if (string.IsNullOrWhiteSpace(destRoot))
+        {
+            MessageBox.Show(this, "대상 폴더를 선택하세요.", "Rucha Zip");
+            return;
+        }
+
+        var jobs = new List<(string Archive, string Destination)>();
+        try
+        {
+            destRoot = Path.GetFullPath(destRoot);
+            Directory.CreateDirectory(destRoot);
+            var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string archive in _archives.Items)
+            {
+                var name = Path.GetFileNameWithoutExtension(archive).TrimEnd(' ', '.');
+                if (string.IsNullOrEmpty(name)) name = "archive";
+                var destination = Path.Combine(destRoot, name);
+                for (var index = 2; !reserved.Add(destination) ||
+                    Directory.Exists(destination) || File.Exists(destination); index++)
+                    destination = Path.Combine(destRoot, $"{name} ({index})");
+                jobs.Add((archive, destination));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            MessageBox.Show(this, $"대상 폴더를 사용할 수 없습니다.\n{ex.Message}", "Rucha Zip");
+            return;
+        }
         using var progress = new ProgressForm("일괄 풀기");
         progress.Owner = this;
         await progress.RunAsync(async ct =>
         {
-            foreach (string archive in _archives.Items)
+            foreach (var (archive, dest) in jobs)
             {
                 ct.ThrowIfCancellationRequested();
                 progress.SetStatus(Path.GetFileName(archive));
-                var dest = Path.Combine(destRoot, Path.GetFileNameWithoutExtension(archive));
                 Directory.CreateDirectory(dest);
                 await _engine.ExtractAsync(archive, new ExtractOptions
                 {

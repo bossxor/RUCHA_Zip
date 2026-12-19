@@ -2,7 +2,13 @@
 
 Lightweight Windows archive manager. Bandizip-like workflows, **no ads**.
 
-## Run
+## Windows에서 설치
+
+[GitHub Releases](https://github.com/bossxor/RUCHA_Zip/releases)에서 제공되는 파일을 확인하세요.
+연결 프로그램을 설정하려면 MSI 설치본을 권장합니다. 제공되는 설치 파일이 없으면 아래 개발자 빌드를 사용하세요.
+저장소의 Scoop·winget 매니페스트는 배포 템플릿이며 실제 릴리스 검사값이 채워지기 전에는 설치에 사용하지 마세요.
+
+## 개발자 빌드
 
 ```powershell
 dotnet build Rucha.sln
@@ -38,7 +44,7 @@ powershell -File scripts/publish-msi.ps1
 - Image preview, SHA-256 peek, exe warn, zip-slip guard
 - ALZ/EGG: list/extract via ESTsoft UnEGG (`native/unegg/`, non-commercial; see license)
 - Hotkeys: Ctrl+O/E/N/T, Del, F5
-- Packaging: MSI (`packaging/wix`, `scripts/publish-msi.ps1`), scoop, winget
+- Packaging: MSI (`packaging/wix`, `scripts/publish-msi.ps1`); Scoop·winget 매니페스트 템플릿
 - 최근 파일, 정보, 덮어쓰기 묻기, 텍스트 미리보기, CP949 ZIP, 휴대용 모드
 
 ## Docs
